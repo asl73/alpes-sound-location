@@ -1,6 +1,6 @@
 import { Mail, MapPin, Phone } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { PageHead } from '../../components/layout'
 import { useMeta } from '../../components/seo'
 import { CopyText, Field, Notice, Spinner } from '../../components/ui'
@@ -150,11 +150,24 @@ export function ServicesPage() {
 // ------------------------------------------------------------------ Contact
 
 export function ContactPage() {
+  const [params] = useSearchParams()
+  const quote = params.has('devis')
+  // Le formulaire repart à zéro quand on passe de « Contact » à « Devis sur mesure »
+  return <ContactForm key={quote ? 'devis' : 'contact'} quote={quote} />
+}
+
+function ContactForm({ quote }: { quote: boolean }) {
   const { settings } = useCatalog()
   const { user } = useAuth()
   useMeta(PAGES['/contact'])
   const c = settings.company
-  const [form, setForm] = useState({ name: user?.full_name ?? '', email: user?.email ?? '', phone: user?.phone ?? '', subject: '', body: '' })
+  const [form, setForm] = useState({
+    name: user?.full_name ?? '',
+    email: user?.email ?? '',
+    phone: user?.phone ?? '',
+    subject: quote ? 'Demande de devis sur mesure' : '',
+    body: '',
+  })
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -178,9 +191,16 @@ export function ContactPage() {
 
   return (
     <>
-      <PageHead kicker="Contact" title="Nous contacter">
-        Une question sur le matériel, une date à vérifier, un événement particulier ? Écrivez-nous ou appelez directement.
-      </PageHead>
+      {quote ? (
+        <PageHead title="Devis sur mesure">
+          Mairie, association, entreprise, durée particulière, livraison en station ou technicien sur place : décrivez votre événement, nous vous envoyons un
+          devis {settings.booking.response_delay}.
+        </PageHead>
+      ) : (
+        <PageHead title="Nous contacter">
+          Une question sur le matériel, une date à vérifier, un événement particulier ? Écrivez-nous ou appelez directement.
+        </PageHead>
+      )}
       <div className="wrap mt-12 grid gap-10 lg:grid-cols-[1fr_1.3fr]">
         <div className="space-y-5">
           <a href={phoneHref(c.phone)} className="panel flex items-center gap-4 p-5 hover:border-bordeaux/40">
@@ -227,7 +247,7 @@ export function ContactPage() {
             </div>
           ) : (
             <form onSubmit={submit} className="grid gap-4" noValidate>
-              <h2 className="text-xl font-bold">Envoyer un message</h2>
+              <h2 className="text-xl font-bold">{quote ? 'Votre demande de devis' : 'Envoyer un message'}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Nom" htmlFor="c-name">
                   <input id="c-name" className="input" autoComplete="name" value={form.name} onChange={set('name')} required />
@@ -243,12 +263,19 @@ export function ContactPage() {
                 <input id="c-subject" className="input" value={form.subject} onChange={set('subject')} placeholder="Mariage le 13 juin, fête de village…" />
               </Field>
               <Field label="Message" htmlFor="c-body">
-                <textarea id="c-body" className="input min-h-36" value={form.body} onChange={set('body')} required />
+                <textarea
+                  id="c-body"
+                  className="input min-h-36"
+                  value={form.body}
+                  onChange={set('body')}
+                  placeholder={quote ? 'Date et lieu, type d’événement, nombre de personnes, matériel souhaité, livraison ou installation…' : undefined}
+                  required
+                />
               </Field>
               {error && <Notice tone="bad">{error}</Notice>}
               <div>
                 <button type="submit" className="btn btn-primary" disabled={state === 'sending'}>
-                  {state === 'sending' && <Spinner className="size-4" />} Envoyer le message
+                  {state === 'sending' && <Spinner className="size-4" />} {quote ? 'Envoyer ma demande de devis' : 'Envoyer le message'}
                 </button>
               </div>
               <p className="text-[13px] text-muted">

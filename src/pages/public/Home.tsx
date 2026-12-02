@@ -124,7 +124,7 @@ export default function Home() {
       <section className="relative overflow-hidden bg-bordeaux text-creme">
         <div className="wrap relative grid gap-10 pt-10 pb-[150px] md:pt-14 md:pb-[170px] lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)] lg:items-start lg:gap-14">
           <div className="lg:pt-12">
-            <h1 className="display max-w-[14ch] text-[48px] text-white sm:text-[64px] lg:text-[78px]">Le son et l’éclairage de votre événement</h1>
+            <h1 className="display max-w-[14ch] text-[48px] text-white sm:text-[64px] lg:text-[66px] xl:text-[78px]">Le son et l’éclairage de votre événement</h1>
             <p className="mt-6 max-w-xl text-[18px] text-creme/85">
               Mariages, anniversaires, soirées d’entreprise en Savoie, Isère et Haute-Savoie : vérifiez votre date, réservez en ligne, et nous livrons et
               installons si vous le souhaitez.
@@ -212,7 +212,7 @@ export default function Home() {
             </li>
           ))}
           <li className="border-b border-line py-6">
-            <Link to="/contact" className="group flex items-center gap-6">
+            <Link to="/contact?devis=1" className="group flex items-center gap-6">
               <span className="flex-1">
                 <span className="display block text-[26px] text-ink transition-colors group-hover:text-bordeaux md:text-[30px]">
                   Une fête de village ou une association
@@ -262,8 +262,8 @@ export default function Home() {
               devis {settings.booking.response_delay}.
             </p>
           </div>
-          <Link to="/contact" className="btn btn-primary shrink-0">
-            Demander un devis
+          <Link to="/contact?devis=1" className="btn btn-primary shrink-0">
+            Devis sur mesure
           </Link>
         </div>
       </section>

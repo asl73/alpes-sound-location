@@ -74,6 +74,9 @@ const NAV = [
   { to: '/contact', label: 'Contact' },
 ]
 
+/** Lien vers la demande de devis (formulaire de contact prérempli). */
+const QUOTE_LINK = { to: '/contact?devis=1', label: 'Devis sur mesure' }
+
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" className="flex min-w-0 items-center gap-3" aria-label="Alpes & Sound Location, accueil">
@@ -112,17 +115,20 @@ function Header() {
               key={n.to}
               to={n.to}
               className={({ isActive }) =>
-                `rounded-[5px] px-3 py-2 text-[15px] font-semibold transition-colors ${isActive ? 'text-bordeaux underline decoration-or decoration-2 underline-offset-8' : 'text-muted hover:text-bordeaux'}`
+                `rounded-[5px] px-2 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors xl:px-3 ${isActive ? 'text-bordeaux underline decoration-or decoration-2 underline-offset-8' : 'text-muted hover:text-bordeaux'}`
               }
             >
               {n.label}
             </NavLink>
           ))}
+          <Link to={QUOTE_LINK.to} className="rounded-[5px] px-2 py-2 text-[15px] font-semibold whitespace-nowrap text-or-ink transition-colors hover:text-bordeaux xl:px-3">
+            {QUOTE_LINK.label}
+          </Link>
         </nav>
         <div className="flex shrink-0 items-center gap-1.5">
           <Link to={account} className="hidden min-h-10 items-center gap-2 rounded-[5px] px-3 text-[15px] font-medium text-muted hover:text-bordeaux sm:flex">
             <CircleUserRound className="size-5" strokeWidth={1.6} />
-            {accountLabel}
+            <span className="lg:max-xl:sr-only">{accountLabel}</span>
           </Link>
           <Link to="/devis" className={`btn btn-sm relative min-h-10 px-3.5 ${count > 0 ? 'btn-primary' : 'btn-outline'}`} aria-label={`Ma réservation, ${plural(count, 'article', 'articles')}`}>
             <ShoppingBag className="size-[18px]" strokeWidth={1.8} />
@@ -145,8 +151,8 @@ function Header() {
             </button>
           </div>
           <nav className="wrap mt-6 flex flex-col" aria-label="Navigation principale">
-            {[{ to: '/', label: 'Accueil' }, ...NAV, { to: '/devis', label: 'Ma réservation' }, { to: account, label: accountLabel }].map((n) => (
-              <NavLink key={n.to + n.label} to={n.to} end={n.to === '/'} className={({ isActive }) => `display border-b border-nuit-3 py-4 text-[30px] ${isActive ? 'text-or-2' : 'text-creme'}`}>
+            {[{ to: '/', label: 'Accueil' }, ...NAV, QUOTE_LINK, { to: '/devis', label: 'Ma réservation' }, { to: account, label: accountLabel }].map((n) => (
+              <NavLink key={n.to + n.label} to={n.to} end={n.to === '/'} className={({ isActive }) => `display border-b border-nuit-3 py-4 text-[30px] ${isActive && n !== QUOTE_LINK ? 'text-or-2' : 'text-creme'}`}>
                 {n.label}
               </NavLink>
             ))}
@@ -175,7 +181,7 @@ function Footer() {
         <div>
           <p className="text-[13px] font-semibold text-or-2">Le site</p>
           <ul className="mt-3 space-y-2 text-[15px]">
-            {[...NAV, { to: '/devis', label: 'Réserver en ligne' }, { to: '/espace-client', label: 'Mon espace client' }].map((n) => (
+            {[...NAV, QUOTE_LINK, { to: '/devis', label: 'Réserver en ligne' }, { to: '/espace-client', label: 'Mon espace client' }].map((n) => (
               <li key={n.to}>
                 <Link to={n.to} className="hover:text-white">
                   {n.label}
@@ -195,7 +201,7 @@ function Footer() {
               </li>
             ))}
             <li>
-              <Link to="/contact" className="hover:text-white">
+              <Link to="/contact?devis=1" className="hover:text-white">
                 Fête de village, association
               </Link>
             </li>
