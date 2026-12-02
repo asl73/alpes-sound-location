@@ -4,7 +4,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react
 import { api } from '../lib/api'
 import { eur, phoneHref, plural } from '../lib/format'
 import { useAuth, useCatalog, useQuote, useToast } from '../lib/store'
-import { EVENT_PAGES, privateMeta } from '../lib/seo'
+import { EVENT_PAGES, TOWN_PAGES, privateMeta } from '../lib/seo'
 import { useMeta } from './seo'
 import { CopyText, Emblem, Loading } from './ui'
 
@@ -223,6 +223,16 @@ function Footer() {
             </li>
           </ul>
         </div>
+      </div>
+      <div className="border-t border-nuit-3">
+        <nav className="wrap flex flex-wrap items-center gap-x-4 gap-y-1 py-4 text-[14px]" aria-label="Zones de livraison">
+          <span className="text-creme/70">Location de sono à</span>
+          {TOWN_PAGES.map((t) => (
+            <Link key={t.path} to={t.path} className="text-creme/90 hover:text-white">
+              {t.town}
+            </Link>
+          ))}
+        </nav>
       </div>
       <div className="border-t border-nuit-3">
         <div className="wrap flex flex-col gap-2 py-5 text-[13px] text-creme/60 md:flex-row md:items-center md:justify-between">

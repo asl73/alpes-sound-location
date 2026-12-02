@@ -7,13 +7,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { loadEnv, type Plugin, type ResolvedConfig } from 'vite'
-import { DEFAULT_SITE_URL, PAGES, absUrl, fullTitle, localBusinessJsonLd, packMeta, productMeta, type Meta } from '../src/lib/seo'
-import type { Pack, Product, Settings } from '../src/lib/types'
+import { DEFAULT_SITE_URL, EVENT_PAGES, PAGES, TOWN_PAGES, absUrl, fullTitle, localBusinessJsonLd, packMeta, productMeta, zoneFor, type Meta } from '../src/lib/seo'
+import type { Pack, Product, Settings, Zone } from '../src/lib/types'
 
 interface CatalogData {
   products: Product[]
   packs: Pack[]
   settings: Settings
+  zones: Zone[]
   source: string
 }
 
@@ -26,14 +27,19 @@ async function fetchCatalog(url: string, key: string): Promise<CatalogData> {
     if (!res.ok) throw new Error(`${query.split('?')[0]} : ${res.status}`)
     return res.json()
   }
-  const [products, packs, settings] = await Promise.all([get('products?select=*&order=sort'), get('packs?select=*&order=sort'), get('settings?select=data&id=eq.1')])
+  const [products, packs, settings, zones] = await Promise.all([
+    get('products?select=*&order=sort'),
+    get('packs?select=*&order=sort'),
+    get('settings?select=data&id=eq.1'),
+    get('zones?select=*&order=sort').catch(() => []),
+  ])
   if (!Array.isArray(products) || !Array.isArray(packs) || !settings?.[0]?.data) throw new Error('réponse inattendue')
-  return { products, packs, settings: settings[0].data as Settings, source: 'Supabase' }
+  return { products, packs, settings: settings[0].data as Settings, zones: Array.isArray(zones) ? zones : [], source: 'Supabase' }
 }
 
 function seedCatalog(root: string): CatalogData {
   const seed = JSON.parse(fs.readFileSync(path.join(root, 'src/data/seed.json'), 'utf8'))
-  return { products: seed.products, packs: seed.packs, settings: seed.settings, source: 'données de départ (src/data/seed.json)' }
+  return { products: seed.products, packs: seed.packs, settings: seed.settings, zones: seed.zones ?? [], source: 'données de départ (src/data/seed.json)' }
 }
 
 const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -60,6 +66,79 @@ export function withHead(template: string, meta: Meta, pagePath: string, site: s
   // pas d'adresse canonique écrite en dur, l'application la fixe une fois la page affichée.
   if (!meta.noindex && pagePath !== '/') html = html.replace('</head>', () => `  <link rel="canonical" href="${attr(url)}" />\n  </head>`)
   return html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, () => `<script type="application/ld+json">${jsonLd}</script>`)
+}
+
+// ------------------------------------------------------------------ Texte de la page pour Google
+// Chaque fichier HTML contient le texte principal de sa page (titres, packs, prix, matériel, livraison).
+// L'application le remplace dès qu'elle démarre : le visiteur voit la même chose qu'avant, mais un moteur
+// de recherche qui lit la page sans exécuter le JavaScript y trouve son vrai contenu.
+
+const esc = (s: string | null | undefined) => (s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const euro = (n: number | null | undefined) => (n ? `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n)} €` : '')
+const link = (href: string, text: string) => `<a href="${attr(href)}">${esc(text)}</a>`
+
+function packItem(k: Pack, heading = 'h3'): string {
+  const prices = [k.price_24h ? `${euro(k.price_24h)} les 24 h` : '', k.price_weekend ? `${euro(k.price_weekend)} le week-end` : ''].filter(Boolean).join(' · ')
+  return `<li><${heading}>${link(`/packs/${k.slug}`, k.name)}</${heading}><p>${esc(k.tagline)}${k.audience ? ` · ${esc(k.audience)}` : ''}</p>${prices ? `<p>${prices}</p>` : ''}</li>`
+}
+
+function productItem(p: Product): string {
+  const from = p.price_24h ? ` · dès ${euro(p.price_24h)} les 24 h` : ''
+  return `<li>${link(`/materiel/${p.slug}`, p.name)}${p.summary ? ` : ${esc(p.summary)}` : ''}${from}</li>`
+}
+
+function zonesTable(cat: CatalogData): string {
+  if (!cat.zones.length) return ''
+  const city = esc(cat.settings.company.city)
+  const rows = cat.zones.map((z) => `<tr><td>${esc(z.name)} (${esc(z.description)})</td><td>${z.price === null ? 'Sur devis' : euro(z.price)}</td></tr>`).join('')
+  return `<h2>Livraison depuis ${city}</h2><table><tr><td>Retrait à ${city}</td><td>Gratuit</td></tr>${rows}</table>`
+}
+
+/** Le texte principal d'une page publique, en HTML simple. */
+export function staticBody(route: string, meta: Meta, cat: CatalogData): string {
+  const c = cat.settings.company
+  const packs = cat.packs.filter((k) => k.visible !== false)
+  const products = cat.products.filter((p) => p.visible !== false)
+  const nav = [
+    ['/', 'Accueil'],
+    ['/packs', 'Packs'],
+    ['/materiel', 'Matériel'],
+    ['/prestations', 'Livraison et installation'],
+    ['/contact?devis=1', 'Devis sur mesure'],
+    ['/contact', 'Contact'],
+  ]
+    .map(([h, t]) => link(h, t))
+    .join(' · ')
+  let main = ''
+  const event = EVENT_PAGES.find((e) => e.path === route)
+  const town = TOWN_PAGES.find((t) => t.path === route)
+  const pack = route.startsWith('/packs/') ? packs.find((k) => `/packs/${k.slug}` === route) : undefined
+  const product = route.startsWith('/materiel/') ? products.find((p) => `/materiel/${p.slug}` === route) : undefined
+
+  if (route === '/') {
+    main = `<h1>Le son et l’éclairage de votre événement</h1><p>${esc(meta.description)}</p><h2>Quel événement préparez-vous ?</h2><ul>${EVENT_PAGES.map((e) => `<li>${link(e.path, e.heading)} : ${esc(e.teaser)}</li>`).join('')}</ul><h2>Nos packs</h2><ul>${packs.map((k) => packItem(k)).join('')}</ul>${zonesTable(cat)}`
+  } else if (event) {
+    const shown = event.packs.map((s) => packs.find((k) => k.slug === s)).filter((k): k is Pack => !!k)
+    main = `<h1>${esc(event.heading)}</h1><p>${esc(event.meta.description)}</p><h2>Les packs conseillés</h2><ul>${shown.map((k) => packItem(k)).join('')}</ul>${zonesTable(cat)}`
+  } else if (town) {
+    const zone = zoneFor(cat.zones, town.town)
+    const delivery = zone ? (zone.price === null ? 'sur devis' : euro(zone.price)) : 'nous appeler'
+    main = `<h1>Location de sono et d’éclairage ${esc(town.at)}</h1><p>Sono, micros et jeux de lumière pour un mariage, un anniversaire ou une soirée d’entreprise ${esc(town.at)}. ${esc(town.situation)}</p><h2>Livraison ${esc(town.at)}</h2><p>Livraison et reprise du matériel ${esc(town.at)} : ${delivery}. Retrait gratuit à ${esc(c.city)}.</p><h2>Les packs à louer ${esc(town.at)}</h2><ul>${packs.map((k) => packItem(k)).join('')}</ul><p>Nous livrons aussi : ${TOWN_PAGES.filter((t) => t !== town).map((t) => link(t.path, t.town)).join(', ')}.</p>`
+  } else if (route === '/packs') {
+    main = `<h1>Les packs</h1><p>${esc(meta.description)}</p><ul>${packs.map((k) => packItem(k, 'h2')).join('')}</ul>`
+  } else if (pack) {
+    main = `<h1>${esc(pack.name)}</h1><p>${esc(pack.description || pack.tagline)}</p><ul>${packItem(pack, 'h2')}</ul>`
+  } else if (route === '/materiel') {
+    main = `<h1>Le matériel</h1><p>${esc(meta.description)}</p><ul>${products.map(productItem).join('')}</ul>`
+  } else if (product) {
+    main = `<h1>${esc(product.name)}</h1><p>${esc(product.description || product.summary)}</p>${product.price_24h ? `<p>${euro(product.price_24h)} les 24 h${product.price_weekend ? ` · ${euro(product.price_weekend)} le week-end` : ''}</p>` : ''}`
+  } else if (route === '/prestations') {
+    main = `<h1>Livraison et installation</h1><p>${esc(meta.description)}</p>${zonesTable(cat)}`
+  } else {
+    main = `<h1>${esc(meta.title)}</h1><p>${esc(meta.description)}</p>`
+  }
+  const footer = `<p>${esc(c.name)} · ${esc(c.address)}, ${esc(c.postal_code)} ${esc(c.city)} · ${link(`tel:${c.phone.replace(/\s/g, '')}`, c.phone)} · ${esc(c.email)}</p><p>Location de sono à ${TOWN_PAGES.map((t) => link(t.path, t.town)).join(', ')}.</p>`
+  return `<div class="prerender"><nav>${nav}</nav><main>${main}</main><footer>${footer}</footer></div>`
 }
 
 /** Les pages publiques et leur en-tête, d'après le catalogue. */
@@ -109,7 +188,8 @@ export function seoPrerender(): Plugin {
           const file = route === '/' ? indexFile : path.join(outDir, `${route.slice(1)}.html`)
           if (!file.startsWith(outDir + path.sep)) continue
           fs.mkdirSync(path.dirname(file), { recursive: true })
-          fs.writeFileSync(file, withHead(template, meta, route, site, jsonLd))
+          const html = withHead(template, meta, route, site, jsonLd)
+          fs.writeFileSync(file, meta.noindex ? html : html.replace('<div id="root"></div>', () => `<div id="root">${staticBody(route, meta, catalog)}</div>`))
         }
         fs.writeFileSync(path.join(outDir, 'sitemap.xml'), sitemap(routes, site))
         config.logger.info(`[seo] ${routes.length} pages avec leur en-tête et sitemap.xml (catalogue : ${catalog.source}).`)

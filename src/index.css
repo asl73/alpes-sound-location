@@ -256,3 +256,44 @@ dd {
 .toast-in {
   animation: toast-in 0.18s ease-out;
 }
+
+/* Texte des pages écrit au build pour les moteurs de recherche (scripts/seo-prerender.ts) :
+   visible une fraction de seconde avant le démarrage de l'application, mis en forme simplement. */
+.prerender {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 24px 16px 48px;
+  color: var(--color-ink);
+}
+.prerender nav,
+.prerender footer {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+.prerender main {
+  margin-block: 32px;
+}
+.prerender h1 {
+  font-size: 40px;
+  font-stretch: 72%;
+  font-weight: 760;
+  line-height: 1;
+  color: var(--color-bordeaux);
+}
+.prerender h2 {
+  margin-top: 28px;
+  font-size: 24px;
+  font-weight: 700;
+}
+.prerender p,
+.prerender li {
+  max-width: 65ch;
+  margin-top: 8px;
+}
+.prerender a {
+  color: var(--color-bordeaux);
+  text-decoration: underline;
+}
+.prerender td {
+  padding: 4px 16px 4px 0;
+}

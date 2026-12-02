@@ -114,6 +114,47 @@ export const EVENT_PAGES: EventPage[] = [
 /** Page événement qui correspond le mieux à un pack (lien « Conseils pour… » sur la page du pack). */
 export const eventForPack = (slug: string) => EVENT_PAGES.find((e) => e.packs[0] === slug) ?? null
 
+// ------------------------------------------------------------------ Pages par ville
+
+export interface TownPage {
+  path: string
+  /** Nom de la ville, tel qu'il apparaît dans les zones de livraison. */
+  town: string
+  /** « à Chambéry », « à Aix-les-Bains »… */
+  at: string
+  /** Une phrase propre à la ville (faits vérifiables uniquement). */
+  situation: string
+  meta: Meta
+}
+
+const town = (path: string, name: string, situation: string, dept: string): TownPage => ({
+  path,
+  town: name,
+  at: `à ${name}`,
+  situation,
+  meta: {
+    title: `Location sono et éclairage à ${name}`,
+    description: clip(
+      `Location de sono, micros et jeux de lumière à ${name} (${dept}) pour mariages, anniversaires et soirées d’entreprise. Prix en ligne, livraison et installation.`,
+    ),
+  },
+})
+
+export const TOWN_PAGES: TownPage[] = [
+  town('/location-sono-chambery', 'Chambéry', 'Chambéry, préfecture de la Savoie, est desservie depuis notre dépôt de La Chavanne, au sud-est de la ville.', 'Savoie'),
+  town('/location-sono-albertville', 'Albertville', 'Albertville, porte de la Tarentaise et du Beaufortain, est desservie depuis notre dépôt de La Chavanne.', 'Savoie'),
+  town('/location-sono-aix-les-bains', 'Aix-les-Bains', 'Aix-les-Bains, au bord du lac du Bourget, est desservie depuis notre dépôt de La Chavanne.', 'Savoie'),
+  town('/location-sono-montmelian', 'Montmélian', 'Montmélian est tout près de notre dépôt de La Chavanne : c’est la zone de livraison la plus proche.', 'Savoie'),
+  town('/location-sono-annecy', 'Annecy', 'Annecy, en Haute-Savoie, est desservie depuis La Chavanne, entre Chambéry et Albertville.', 'Haute-Savoie'),
+  town('/location-sono-grenoble', 'Grenoble', 'Grenoble et le Grésivaudan sont desservis depuis La Chavanne, par la vallée de l’Isère.', 'Isère'),
+]
+
+/** Zone de livraison dont la liste de villes contient `name` (ou null). */
+export function zoneFor<Z extends { description: string }>(zones: Z[], name: string): Z | null {
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return zones.find((z) => norm(z.description).split(/,\s*/).some((t) => norm(t).trim() === norm(name))) ?? null
+}
+
 // ------------------------------------------------------------------ Pages fixes
 
 export const PAGES: Record<string, Meta> = {
@@ -164,6 +205,7 @@ export const PAGES: Record<string, Meta> = {
     description: 'Comment Alpes & Sound Location utilise et protège vos données personnelles, et comment exercer vos droits.',
   },
   ...Object.fromEntries(EVENT_PAGES.map((e) => [e.path, e.meta])),
+  ...Object.fromEntries(TOWN_PAGES.map((t) => [t.path, t.meta])),
 }
 
 /** Page sans intérêt pour Google : titre seul, pas d'indexation. */
