@@ -29,8 +29,10 @@
   --color-or-2: #d4aa5a;
   /* Or foncé : lisible en petit texte sur fond clair (contraste ≥ 4,5:1) */
   --color-or-ink: #8a6420;
+  /* Or clair : lisible en petit texte sur le bordeaux */
+  --color-or-3: #e6c57e;
   --color-creme: #f5eae0;
-  --color-paper: #fbf7f3;
+  --color-paper: #f7f4f4;
   --color-ink: #23141a;
   --color-muted: #6c5a61;
   --color-line: #e8ddd4;
@@ -71,7 +73,7 @@ body::before {
   inset: 0 0 auto;
   height: env(safe-area-inset-top, 0px);
   z-index: 45;
-  background: var(--color-nuit);
+  background: #fff;
 }
 
 h1,
@@ -80,22 +82,27 @@ h3 {
   text-wrap: balance;
 }
 
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+
 ::selection {
   background: var(--color-or-2);
   color: var(--color-nuit);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-or);
+  outline: 2px solid var(--color-or-ink);
   outline-offset: 2px;
 }
 
 @utility display {
-  font-stretch: 68%;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
-  line-height: 0.95;
+  font-stretch: 72%;
+  font-weight: 760;
+  letter-spacing: -0.005em;
+  line-height: 1;
 }
 
 @utility condensed {
@@ -120,7 +127,7 @@ h3 {
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[5px] px-5 text-[15px] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-sm {
     @apply min-h-9 px-3 text-sm;

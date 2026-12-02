@@ -117,7 +117,7 @@ export default function QuotePage() {
     <div className="pb-28 md:pb-0">
       <div className="bg-nuit text-creme">
         <div className="wrap pt-8 pb-6">
-          <h1 className="display text-[42px] md:text-[56px]">Mon devis</h1>
+          <h1 className="display text-[42px] md:text-[56px]">Ma réservation</h1>
           <ol className="no-scrollbar mt-5 flex gap-2 overflow-x-auto" aria-label="Étapes">
             {STEPS.map((label, i) => {
               const n = i + 1
@@ -234,7 +234,7 @@ export default function QuotePage() {
                 {confirmMail && (
                   <div className="mt-5">
                     <Notice tone="info" title="Confirmez votre adresse e-mail">
-                      Nous venons de vous envoyer un lien. Cliquez dessus, puis revenez sur cette page : votre devis est gardé en mémoire.
+                      Nous venons de vous envoyer un lien. Cliquez dessus, puis revenez sur cette page : votre réservation est gardée en mémoire.
                     </Notice>
                   </div>
                 )}

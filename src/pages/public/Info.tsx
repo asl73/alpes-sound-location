@@ -127,7 +127,7 @@ export function ServicesPage() {
             ...((b.custom_discount_percent ?? 0) > 0
               ? [['Peut-on composer son propre pack ?', `Oui, avec « Composez votre pack » : choisissez le son, les micros et la lumière article par article. Dès ${b.custom_discount_min_items ?? 3} articles différents loués à l’unité, ${Math.round(b.custom_discount_percent ?? 0)} % de remise s’appliquent automatiquement.`]]
               : []),
-            ['Et pour une durée sur mesure ?', `Choisissez « Durée sur mesure » dans votre devis : nous vous envoyons le prix ${b.response_delay}, puis vous réglez en ligne l’acompte ou la totalité. Même chose pour une livraison en station ou un article loué sur demande.`],
+            ['Et pour une durée sur mesure ?', `Choisissez « Durée sur mesure » dans votre réservation : nous vous envoyons le prix ${b.response_delay}, puis vous réglez en ligne l’acompte ou la totalité. Même chose pour une livraison en station ou un article loué sur demande.`],
           ].map(([q, a]) => (
             <details key={q} className="group px-5 py-4">
               <summary className="cursor-pointer list-none font-semibold marker:hidden">
@@ -431,7 +431,7 @@ export function PrivacyPage() {
       </ul>
       <h2>Cookies</h2>
       <p>
-        Le site n’utilise ni publicité ni outil de mesure d’audience. Il enregistre seulement dans votre navigateur votre session de connexion et votre devis en
+        Le site n’utilise ni publicité ni outil de mesure d’audience. Il enregistre seulement dans votre navigateur votre session de connexion et votre réservation en
         cours, indispensables à son fonctionnement : aucun consentement n’est donc demandé.
       </p>
       <h2>Vos droits</h2>

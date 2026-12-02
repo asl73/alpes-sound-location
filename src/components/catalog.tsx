@@ -1,5 +1,5 @@
 import { CalendarDays, Check, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { addDays, dateLong, eur, isoWeekday, rangeLabel, todayParis } from '../lib/format'
 import { FORMULAS, firstBookableDay, packRetailValue, packStock, unitPrice } from '../lib/rules'
@@ -60,7 +60,7 @@ export function AddControl({ kind, id, name, max, disabled, disabledLabel }: { k
       disabled={max <= 0}
       onClick={() => {
         add(kind, id)
-        toast(`${name} ajouté à votre devis`)
+        toast(`${name} ajouté à votre réservation`)
       }}
     >
       <Plus className="size-4" /> Ajouter
@@ -266,7 +266,7 @@ export function DatesBar({ dark = false }: { dark?: boolean }) {
   const ok = state.start && end && !datesError
   return (
     <>
-      <div className={`flex flex-wrap items-center justify-between gap-3 rounded-[8px] px-4 py-3 ${dark ? 'bg-nuit-2 text-creme' : 'border border-line bg-white'}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-3 ${dark ? 'border-y border-nuit-3 py-3 text-creme' : 'rounded-[8px] border border-line bg-white px-4 py-3'}`}>
         <div className="flex min-w-0 items-center gap-3">
           <CalendarDays className={`size-5 shrink-0 ${dark ? 'text-or-2' : 'text-bordeaux'}`} strokeWidth={1.7} />
           <div className="min-w-0">
@@ -275,12 +275,43 @@ export function DatesBar({ dark = false }: { dark?: boolean }) {
               {ok ? rangeLabel(state.start!, end!) : 'Indiquez vos dates pour voir les disponibilités'}
               {availabilityLoading && <span className="ml-2 text-[13px] font-normal opacity-70">vérification…</span>}
             </p>
+            {state.start && datesError && (
+              <p className={`mt-1 text-[14px] font-medium ${dark ? 'text-[#f2b4ad]' : 'text-bad'}`} role="alert">
+                {datesError}
+              </p>
+            )}
           </div>
         </div>
-        <button type="button" className={`btn btn-sm ${dark ? 'btn-gold' : 'btn-outline'}`} onClick={() => setOpen(true)}>
-          {ok ? 'Modifier les dates' : 'Choisir mes dates'}
+        <button type="button" className={`btn btn-sm ${dark ? 'btn-dark' : 'btn-outline'}`} onClick={() => setOpen(true)}>
+          {ok ? 'Modifier les dates' : state.start && datesError ? 'Corriger mes dates' : 'Choisir mes dates'}
         </button>
       </div>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Vos dates de location"
+        footer={
+          <button type="button" className="btn btn-primary mb-1 w-full" onClick={() => setOpen(false)}>
+            {ok ? 'Voir les disponibilités' : 'Fermer'}
+          </button>
+        }
+      >
+        <DatesEditor stacked />
+      </Modal>
+    </>
+  )
+}
+
+/** Bouton qui ouvre directement le choix des dates (même fenêtre que DatesBar). */
+export function DatesButton({ className = 'btn btn-gold', children }: { className?: string; children: ReactNode }) {
+  const { end, state, datesError } = useQuote()
+  const [open, setOpen] = useState(false)
+  const ok = state.start && end && !datesError
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        {children}
+      </button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}

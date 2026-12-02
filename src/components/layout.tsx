@@ -77,11 +77,17 @@ const NAV = [
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" className="flex min-w-0 items-center gap-3" aria-label="Alpes & Sound Location, accueil">
-      <Emblem tone="dark" className="size-10 shrink-0 sm:size-11" />
-      <span className="min-w-0 leading-none">
-        <span className="display block truncate text-[16px] text-creme sm:text-[19px]">Alpes &amp; Sound Location</span>
-        {!compact && <span className="mt-1 block truncate text-[11px] font-medium text-or-2 sm:text-[12px]">Sonorisation · Éclairage</span>}
-      </span>
+      {compact ? (
+        <Emblem tone="dark" className="size-10 shrink-0" />
+      ) : (
+        <>
+          <Emblem tone="light" className="size-10 shrink-0 sm:size-11" />
+          <span className="min-w-0 leading-none">
+            <span className="display block truncate text-[17px] text-bordeaux sm:text-[20px]">Alpes &amp; Sound Location</span>
+            <span className="mt-1 block truncate text-[12px] font-semibold text-or-ink">Sonorisation · Éclairage</span>
+          </span>
+        </>
+      )}
     </Link>
   )
 }
@@ -97,8 +103,8 @@ function Header() {
   const accountLabel = user ? (user.is_admin ? 'Administration' : 'Mon espace') : 'Se connecter'
 
   return (
-    <header className="sticky z-40 bg-nuit text-creme" style={{ top: 'env(safe-area-inset-top, 0px)' }}>
-      <div className="wrap flex h-[68px] items-center justify-between gap-4">
+    <header className="sticky z-40 border-b border-line bg-white text-ink" style={{ top: 'env(safe-area-inset-top, 0px)' }}>
+      <div className="wrap flex h-[72px] items-center justify-between gap-4">
         <Brand />
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Navigation principale">
           {NAV.map((n) => (
@@ -106,7 +112,7 @@ function Header() {
               key={n.to}
               to={n.to}
               className={({ isActive }) =>
-                `rounded-[5px] px-3 py-2 text-[15px] font-medium transition-colors ${isActive ? 'text-or-2' : 'text-creme/85 hover:text-white'}`
+                `rounded-[5px] px-3 py-2 text-[15px] font-semibold transition-colors ${isActive ? 'text-bordeaux underline decoration-or decoration-2 underline-offset-8' : 'text-muted hover:text-bordeaux'}`
               }
             >
               {n.label}
@@ -114,18 +120,18 @@ function Header() {
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Link to={account} className="hidden min-h-10 items-center gap-2 rounded-[5px] px-3 text-[15px] font-medium text-creme/85 hover:text-white sm:flex">
+          <Link to={account} className="hidden min-h-10 items-center gap-2 rounded-[5px] px-3 text-[15px] font-medium text-muted hover:text-bordeaux sm:flex">
             <CircleUserRound className="size-5" strokeWidth={1.6} />
             {accountLabel}
           </Link>
-          <Link to="/devis" className={`btn btn-sm relative min-h-10 px-3.5 ${count > 0 ? 'btn-gold' : 'btn-dark'}`} aria-label={`Mon devis, ${plural(count, 'article', 'articles')}`}>
+          <Link to="/devis" className={`btn btn-sm relative min-h-10 px-3.5 ${count > 0 ? 'btn-primary' : 'btn-outline'}`} aria-label={`Ma réservation, ${plural(count, 'article', 'articles')}`}>
             <ShoppingBag className="size-[18px]" strokeWidth={1.8} />
-            <span className="hidden sm:inline">Mon devis</span>
+            <span className="hidden sm:inline">Ma réservation</span>
             {count > 0 && (
-              <span className="tabular grid h-5 min-w-5 place-items-center rounded-full bg-nuit px-1 text-[12px] font-bold text-creme">{count}</span>
+              <span className="tabular grid h-5 min-w-5 place-items-center rounded-full bg-or-3 px-1 text-[12px] font-bold text-nuit">{count}</span>
             )}
           </Link>
-          <button type="button" className="grid size-10 place-items-center rounded-[5px] text-creme hover:bg-nuit-2 lg:hidden" onClick={() => setOpen(true)} aria-label="Ouvrir le menu" aria-expanded={open}>
+          <button type="button" className="grid size-10 place-items-center rounded-full text-ink hover:bg-creme lg:hidden" onClick={() => setOpen(true)} aria-label="Ouvrir le menu" aria-expanded={open}>
             <Menu className="size-6" />
           </button>
         </div>
@@ -139,7 +145,7 @@ function Header() {
             </button>
           </div>
           <nav className="wrap mt-6 flex flex-col" aria-label="Navigation principale">
-            {[{ to: '/', label: 'Accueil' }, ...NAV, { to: '/devis', label: 'Mon devis' }, { to: account, label: accountLabel }].map((n) => (
+            {[{ to: '/', label: 'Accueil' }, ...NAV, { to: '/devis', label: 'Ma réservation' }, { to: account, label: accountLabel }].map((n) => (
               <NavLink key={n.to + n.label} to={n.to} end={n.to === '/'} className={({ isActive }) => `display border-b border-nuit-3 py-4 text-[30px] ${isActive ? 'text-or-2' : 'text-creme'}`}>
                 {n.label}
               </NavLink>
@@ -188,6 +194,11 @@ function Footer() {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link to="/contact" className="hover:text-white">
+                Fête de village, association
+              </Link>
+            </li>
           </ul>
         </div>
         <div>
@@ -238,11 +249,11 @@ function QuoteBar() {
     <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-nuit-3 bg-nuit pt-3 text-creme md:hidden">
       <div className="wrap flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] text-creme/70">{plural(count, 'article', 'articles')} dans votre devis</p>
+          <p className="text-[13px] text-creme/70">{plural(count, 'article', 'articles')} dans votre réservation</p>
           <p className="tabular font-semibold">{quote.total === null ? 'Prix sur devis' : `${eur(quote.total)} estimés`}</p>
         </div>
         <Link to="/devis" className="btn btn-gold btn-sm min-h-10">
-          Voir mon devis
+          Voir ma réservation
         </Link>
       </div>
     </div>
@@ -265,9 +276,9 @@ export function PublicLayout() {
 /** En-tête des pages intérieures. Le titre de l'onglet et la description viennent de useMeta, appelé par chaque page. */
 export function PageHead({ kicker, title, children, actions }: { kicker?: string; title: string; children?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="bg-nuit text-creme">
+    <div className="bg-bordeaux text-creme">
       <div className="wrap pt-10 pb-12 md:pt-14 md:pb-16">
-        {kicker && <p className="kicker text-or-2">{kicker}</p>}
+        {kicker && <p className="kicker text-or-3">{kicker}</p>}
         <h1 className="display mt-2 text-[44px] text-creme md:text-[64px]">{title}</h1>
         {children && <div className="mt-4 max-w-2xl text-[17px] text-creme/80">{children}</div>}
         {actions && <div className="mt-6 flex flex-wrap gap-3">{actions}</div>}
