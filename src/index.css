@@ -158,7 +158,7 @@ dd {
     @apply mt-1.5 text-[13px] leading-snug text-muted;
   }
   .input {
-    @apply min-h-11 w-full rounded-[5px] border border-line-2 bg-white px-3 text-[16px] text-ink transition-colors placeholder:text-muted/70 hover:border-muted focus:border-bordeaux focus:ring-2 focus:ring-bordeaux/15 focus:outline-none disabled:bg-paper;
+    @apply min-h-11 w-full rounded-[5px] border border-line-2 bg-white px-3 text-[16px] text-ink transition-colors placeholder:text-muted hover:border-muted focus:border-bordeaux focus:ring-2 focus:ring-bordeaux/15 focus:outline-none disabled:bg-paper;
   }
   textarea.input {
     @apply py-2.5 leading-normal;
@@ -179,10 +179,7 @@ dd {
 
 /* Visuel d'attente : un faisceau de lumière sur fond nuit, en attendant les vraies photos */
 .visual-placeholder {
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgb(185 138 52 / 0.28), transparent 55%),
-    radial-gradient(90% 70% at 50% 110%, rgb(122 37 64 / 0.55), transparent 70%),
-    var(--color-nuit);
+  background: var(--color-nuit-2);
 }
 
 /* Le trait de crête qui devient une onde sonore, dans l'ouverture de la page d'accueil */

@@ -259,7 +259,7 @@ export default function EventPageView() {
           <p className="mt-2 max-w-2xl text-muted">Le matériel déjà assorti, moins cher qu’à l’unité. Choisissez vos dates pour voir s’il est disponible.</p>
           <div className="mt-6 space-y-6">
             {shownPacks.map((k) => (
-              <PackCard key={k.id} pack={k} large />
+              <PackCard key={k.id} pack={k} large heading="h3" />
             ))}
           </div>
         </section>

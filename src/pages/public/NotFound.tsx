@@ -5,7 +5,7 @@ export default function NotFound() {
   useTitle('Page introuvable')
   return (
     <div className="wrap py-24 text-center">
-      <p className="display text-[96px] text-or">404</p>
+      <p className="display text-[96px] text-or-ink">404</p>
       <h1 className="mt-2 text-2xl font-bold">Cette page n’existe pas</h1>
       <p className="mt-2 text-muted">Le lien est peut-être ancien, ou l’article n’est plus proposé.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">

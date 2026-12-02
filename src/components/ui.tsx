@@ -282,7 +282,7 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex max-h-[92dvh] w-full flex-col rounded-t-[12px] bg-white shadow-2xl outline-none sm:max-w-lg sm:rounded-[10px]"
+        className="flex max-h-[92dvh] w-full flex-col rounded-t-[12px] bg-white text-ink shadow-2xl outline-none sm:max-w-lg sm:rounded-[10px]"
       >
         <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
           <h2 className="text-lg font-bold">{title}</h2>

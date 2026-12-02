@@ -300,7 +300,7 @@ function LegalShell({ path, title, updated, children }: { path: string; title: s
   return (
     <>
       <PageHead kicker="Informations légales" title={title} />
-      <article className="wrap mt-10 max-w-3xl space-y-4 text-[16px] leading-relaxed text-ink/85 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_ul]:space-y-1.5">
+      <article className="wrap mt-10 max-w-[62ch] space-y-4 text-[16px] leading-relaxed text-ink/85 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_ul]:space-y-1.5">
         {children}
         {updated && <p className="pt-6 text-[14px] text-muted">Dernière mise à jour : {updated}</p>}
       </article>

@@ -293,7 +293,7 @@ export function PacksPage() {
         <DatesBar />
         <div className="mt-8 space-y-6">
           {packs.map((p) => (
-            <PackCard key={p.id} pack={p} large />
+            <PackCard key={p.id} pack={p} large heading="h2" />
           ))}
         </div>
         <CustomPackBanner />
@@ -321,7 +321,7 @@ export function PackPage() {
       </nav>
       <p className="mt-6 text-[13px] font-semibold text-or-ink">{pack.audience}</p>
       <h1 className="display mt-1 text-[48px] md:text-[64px]">{pack.name}</h1>
-      <p className="mt-3 max-w-3xl text-[17px] text-ink/80">{pack.description}</p>
+      <p className="mt-3 max-w-[58ch] text-[17px] text-ink/80">{pack.description}</p>
       {event && (
         <Link to={event.path} className="link mt-3 inline-flex items-center gap-1.5 text-[15px]">
           {event.heading} : nos conseils <ArrowRight className="size-4" />
@@ -331,7 +331,7 @@ export function PackPage() {
         <DatesBar />
       </div>
       <div className="mt-6">
-        <PackCard pack={pack} large />
+        <PackCard pack={pack} large heading="h2" />
       </div>
       <div className="mt-6 rounded-[8px] bg-creme p-5 text-[15px]">
         <p className="font-bold">Paiement et caution</p>

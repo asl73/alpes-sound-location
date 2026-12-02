@@ -132,7 +132,8 @@ export function PackContents({ pack }: { pack: Pack }) {
   )
 }
 
-export function PackCard({ pack, large = false }: { pack: Pack; large?: boolean }) {
+export function PackCard({ pack, large = false, heading = 'h3' }: { pack: Pack; large?: boolean; heading?: 'h2' | 'h3' }) {
+  const Heading = heading
   const { products } = useCatalog()
   const { state, availability, available } = useQuote()
   const formula = state.formula === 'sur_mesure' ? 'weekend' : state.formula
@@ -147,11 +148,11 @@ export function PackCard({ pack, large = false }: { pack: Pack; large?: boolean 
       </div>
       <div className="flex flex-1 flex-col gap-4 p-5 md:p-6">
         <div>
-          <h3 className="display text-[30px] text-ink">
+          <Heading className="display text-[30px] text-ink">
             <Link to={`/packs/${pack.slug}`} className="hover:text-bordeaux">
               {pack.name}
             </Link>
-          </h3>
+          </Heading>
           <p className="mt-2 text-[15px] text-muted">{pack.tagline}</p>
         </div>
         <PackContents pack={pack} />
@@ -244,7 +245,7 @@ export function DatesEditor({ stacked = false }: { stacked?: boolean }) {
           {datesError && state.start && <p className="mt-1 text-[14px] font-medium text-bad">{datesError}</p>}
         </div>
       </div>
-      <div className="panel p-4">
+      <div className="rounded-[8px] bg-paper p-4">
         <Calendar
           key={state.formula}
           value={state.start}
@@ -266,7 +267,7 @@ export function DatesBar({ dark = false }: { dark?: boolean }) {
   const ok = state.start && end && !datesError
   return (
     <>
-      <div className={`flex flex-wrap items-center justify-between gap-3 ${dark ? 'border-y border-nuit-3 py-3 text-creme' : 'rounded-[8px] border border-line bg-white px-4 py-3'}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-3 ${dark ? 'border-y border-nuit-3 py-3 text-creme' : 'rounded-[8px] bg-creme px-4 py-3'}`}>
         <div className="flex min-w-0 items-center gap-3">
           <CalendarDays className={`size-5 shrink-0 ${dark ? 'text-or-2' : 'text-bordeaux'}`} strokeWidth={1.7} />
           <div className="min-w-0">

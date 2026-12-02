@@ -286,7 +286,7 @@ export function PageHead({ kicker, title, children, actions }: { kicker?: string
       <div className="wrap pt-10 pb-12 md:pt-14 md:pb-16">
         {kicker && <p className="kicker text-or-3">{kicker}</p>}
         <h1 className="display mt-2 text-[44px] text-creme md:text-[64px]">{title}</h1>
-        {children && <div className="mt-4 max-w-2xl text-[17px] text-creme/80">{children}</div>}
+        {children && <div className="mt-4 max-w-[62ch] text-[17px] text-creme/85">{children}</div>}
         {actions && <div className="mt-6 flex flex-wrap gap-3">{actions}</div>}
       </div>
     </div>
