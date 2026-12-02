@@ -27,6 +27,8 @@
   --color-bordeaux-2: #621c33;
   --color-or: #b98a34;
   --color-or-2: #d4aa5a;
+  /* Or foncé : lisible en petit texte sur fond clair (contraste ≥ 4,5:1) */
+  --color-or-ink: #8a6420;
   --color-creme: #f5eae0;
   --color-paper: #fbf7f3;
   --color-ink: #23141a;
@@ -136,7 +138,7 @@ h3 {
     @apply text-bordeaux hover:bg-creme;
   }
   .btn-dark {
-    @apply border border-nuit-3 text-creme hover:border-or hover:text-white;
+    @apply border border-creme/35 text-creme hover:border-or-2 hover:text-white;
   }
   .btn-danger {
     @apply border border-bad/30 bg-white text-bad hover:bg-bad-bg;
@@ -164,7 +166,7 @@ h3 {
   }
 
   .kicker {
-    @apply text-[13px] font-semibold text-or;
+    @apply text-[13px] font-semibold text-or-ink;
   }
 }
 

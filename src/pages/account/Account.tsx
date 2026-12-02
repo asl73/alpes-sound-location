@@ -303,7 +303,7 @@ export function MyBookingPage() {
       )}
       {b.client_note && b.status !== 'refusee' && (
         <div className="panel p-5">
-          <p className="text-[13px] font-semibold text-or">Message d’Alpes & Sound Location</p>
+          <p className="text-[13px] font-semibold text-or-ink">Message d’Alpes & Sound Location</p>
           <p className="mt-1 whitespace-pre-line">{b.client_note}</p>
         </div>
       )}

@@ -426,7 +426,7 @@ function MaterialStep() {
             if (!list.length) return null
             return (
               <div key={c.id}>
-                <p className="text-[13px] font-semibold text-or">{c.name}</p>
+                <p className="text-[13px] font-semibold text-or-ink">{c.name}</p>
                 <ul className="mt-1 divide-y divide-line">
                   {list.map((p) => {
                     const avail = q.availability ? q.available(p.id) : p.quantity

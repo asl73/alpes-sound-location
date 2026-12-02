@@ -319,7 +319,7 @@ export function PackPage() {
         <ChevronRight className="size-4" />
         <span>{pack.name}</span>
       </nav>
-      <p className="mt-6 text-[13px] font-semibold text-or">{pack.audience}</p>
+      <p className="mt-6 text-[13px] font-semibold text-or-ink">{pack.audience}</p>
       <h1 className="display mt-1 text-[48px] md:text-[64px]">{pack.name}</h1>
       <p className="mt-3 max-w-3xl text-[17px] text-ink/80">{pack.description}</p>
       {event && (

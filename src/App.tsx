@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ComponentType } from 'react'
 import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, createMemoryRouter, type RouteObject } from 'react-router'
 import { AccountLayout, AdminLayout, DemoBar, PublicLayout } from './components/layout'
-import { Loading, Notice } from './components/ui'
+import { Emblem, Loading, Notice } from './components/ui'
 import { DemoPaymentPage, MyBookingPage, MyBookingsPage, ProfilePage } from './pages/account/Account'
 import { ForgotPage, LoginPage, RegisterPage, ResetPage } from './pages/auth/Auth'
 import { CatalogPage, PackPage, PacksPage, ProductPage } from './pages/public/Catalog'
@@ -55,7 +55,15 @@ function CatalogGate() {
         </Notice>
       </div>
     )
-  if (!catalog) return <Loading label="Chargement du catalogue…" />
+  if (!catalog)
+    return (
+      <div className="grid min-h-svh place-items-center bg-nuit text-creme" role="status">
+        <div className="flex flex-col items-center gap-4">
+          <Emblem tone="dark" className="size-16 animate-pulse motion-reduce:animate-none" />
+          <p className="text-[15px] text-creme/75">Chargement du catalogue…</p>
+        </div>
+      </div>
+    )
   return (
     <AuthProvider>
       <QuoteProvider>

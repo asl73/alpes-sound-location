@@ -118,7 +118,7 @@ function Header() {
             <CircleUserRound className="size-5" strokeWidth={1.6} />
             {accountLabel}
           </Link>
-          <Link to="/devis" className="btn btn-gold btn-sm relative min-h-10 px-3.5" aria-label={`Mon devis, ${plural(count, 'article', 'articles')}`}>
+          <Link to="/devis" className={`btn btn-sm relative min-h-10 px-3.5 ${count > 0 ? 'btn-gold' : 'btn-dark'}`} aria-label={`Mon devis, ${plural(count, 'article', 'articles')}`}>
             <ShoppingBag className="size-[18px]" strokeWidth={1.8} />
             <span className="hidden sm:inline">Mon devis</span>
             {count > 0 && (
@@ -156,7 +156,7 @@ function Footer() {
   const c = settings.company
   return (
     <footer className="mt-24 bg-nuit text-creme/80">
-      <div className="wrap grid gap-10 py-14 md:grid-cols-[1.3fr_1fr_1fr_1fr]">
+      <div className="wrap grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.2fr_0.8fr_0.9fr_1.3fr]">
         <div className="max-w-sm">
           <div className="flex items-center gap-3">
             <Emblem tone="dark" className="size-14" />
