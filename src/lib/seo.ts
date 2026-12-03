@@ -112,7 +112,7 @@ export const EVENT_PAGES: EventPage[] = [
 ]
 
 /** Page événement qui correspond le mieux à un pack (lien « Conseils pour… » sur la page du pack). */
-export const eventForPack = (slug: string) => EVENT_PAGES.find((e) => e.packs[0] === slug) ?? null
+export const eventForPack = (slug: string) => EVENT_PAGES.find((e) => e.packs[0] === slug) ?? EVENT_PAGES.find((e) => e.packs.includes(slug)) ?? null
 
 // ------------------------------------------------------------------ Pages par ville
 

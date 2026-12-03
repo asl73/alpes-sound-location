@@ -21,14 +21,11 @@ function RidgeWave() {
           <stop offset="0.35" stopColor="#b98a34" stopOpacity="0.9" />
           <stop offset="1" stopColor="#d4aa5a" stopOpacity="1" />
         </linearGradient>
-        <linearGradient id="ridge-fill" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#2a0e1a" stopOpacity="0.5" />
-          <stop offset="1" stopColor="#2a0e1a" stopOpacity="0.15" />
-        </linearGradient>
       </defs>
       <path
-        d="M0 205 L70 170 L120 182 L190 118 L240 150 L300 86 L355 132 L410 104 L470 160 L520 138 L585 64 L640 120 L690 98 L760 168 L820 150 L870 176 L1440 176 L1440 220 L0 220 Z"
-        fill="url(#ridge-fill)"
+        d="M0 205 L70 170 L120 182 L190 118 L240 150 L300 86 L355 132 L410 104 L470 160 L520 138 L585 64 L640 120 L690 98 L760 168 L820 150 L870 176 L935 176 L950 140 L968 206 L986 104 L1006 214 L1024 150 L1040 190 L1056 166 L1072 182 L1090 176 L1440 176 L1440 220 L0 220 Z"
+        fill="#2a0e1a"
+        fillOpacity="0.32"
       />
       <path
         className="ridge-line"

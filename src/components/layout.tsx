@@ -128,7 +128,7 @@ function Header() {
           </Link>
         </nav>
         <div className="flex shrink-0 items-center gap-1.5">
-          <a href={phoneHref(phone)} className="tabular hidden min-h-10 items-center gap-2 rounded-[5px] px-3 text-[15px] font-semibold whitespace-nowrap text-bordeaux hover:text-or-ink xl:flex">
+          <a href={phoneHref(phone)} className="tabular hidden min-h-10 items-center gap-2 rounded-[5px] px-3 text-[15px] font-semibold whitespace-nowrap text-bordeaux hover:text-or-ink 2xl:flex">
             <Phone className="size-[18px]" strokeWidth={1.8} />
             {phone}
           </a>

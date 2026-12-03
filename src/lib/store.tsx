@@ -168,6 +168,8 @@ interface QuoteCtx {
   count: number
   availability: Record<string, number> | null
   availabilityLoading: boolean
+  /** La vérification des disponibilités a échoué (réseau) : on le dit plutôt que de se taire. */
+  availabilityFailed: boolean
   available: (productId: string) => number
   quote: QuoteView
   shortages: Shortage[]
@@ -180,6 +182,7 @@ export function QuoteProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<QuoteState>(readStored)
   const [availability, setAvailability] = useState<Record<string, number> | null>(null)
   const [availabilityLoading, setLoading] = useState(false)
+  const [availabilityFailed, setFailed] = useState(false)
   const today = todayParis()
 
   // Nettoie un devis mémorisé devenu invalide (dates passées, articles retirés du catalogue).
@@ -209,16 +212,20 @@ export function QuoteProvider({ children }: { children: ReactNode }) {
   const datesOk = !!state.start && !!end && !datesError
 
   useEffect(() => {
-    if (!datesOk || !state.start || !end) {
-      setAvailability(null)
-      return
-    }
+    // On efface l'ancienne réponse : jamais de « Disponible » périmé pendant la nouvelle vérification
+    setAvailability(null)
+    setFailed(false)
+    if (!datesOk || !state.start || !end) return
     let alive = true
     setLoading(true)
     api
       .availability(state.start, end)
       .then((a) => alive && setAvailability(a))
-      .catch(() => alive && setAvailability(null))
+      .catch(() => {
+        if (!alive) return
+        setAvailability(null)
+        setFailed(true)
+      })
       .finally(() => alive && setLoading(false))
     return () => {
       alive = false
@@ -257,6 +264,7 @@ export function QuoteProvider({ children }: { children: ReactNode }) {
       count: state.lines.reduce((n, l) => n + l.quantity, 0),
       availability,
       availabilityLoading,
+      availabilityFailed,
       available,
       quote: buildQuote(
         {
@@ -270,7 +278,7 @@ export function QuoteProvider({ children }: { children: ReactNode }) {
       ),
       shortages: shortages(state.lines, catalog, availability),
     }
-  }, [state, end, datesError, update, setQty, availability, availabilityLoading, catalog])
+  }, [state, end, datesError, update, setQty, availability, availabilityLoading, availabilityFailed, catalog])
 
   return <QuoteContext.Provider value={value}>{children}</QuoteContext.Provider>
 }

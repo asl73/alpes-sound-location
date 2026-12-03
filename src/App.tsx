@@ -81,7 +81,8 @@ function CatalogGate() {
         <ToastProvider>
           <DemoBar />
           <Outlet />
-          <ScrollRestoration />
+          {/* Au premier chargement, toutes les pages partagent la clé « default » : on la remplace par l'adresse */}
+          <ScrollRestoration getKey={(l) => (l.key === 'default' ? l.pathname : l.key)} />
         </ToastProvider>
       </QuoteProvider>
     </AuthProvider>
