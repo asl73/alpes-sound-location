@@ -279,7 +279,9 @@ function QuoteBar() {
   const location = useLocation()
   if (count === 0 || ['/devis', '/espace-client', '/packs/sur-mesure'].some((p) => location.pathname.startsWith(p))) return null
   return (
-    <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-nuit-3 bg-nuit pt-3 text-creme md:hidden">
+    <>
+    <div className="h-20" aria-hidden="true" />
+    <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-nuit-3 bg-nuit pt-3 text-creme md:pb-3">
       <div className="wrap flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] text-creme/70">{plural(count, 'article', 'articles')} dans votre réservation</p>
@@ -290,6 +292,7 @@ function QuoteBar() {
         </Link>
       </div>
     </div>
+    </>
   )
 }
 
@@ -310,13 +313,13 @@ export function PublicLayout() {
 }
 
 /** En-tête des pages intérieures. Le titre de l'onglet et la description viennent de useMeta, appelé par chaque page. */
-export function PageHead({ kicker, title, children, actions }: { kicker?: string; title: string; children?: ReactNode; actions?: ReactNode }) {
+export function PageHead({ kicker, title, children, actions, compact = false }: { kicker?: string; title: string; children?: ReactNode; actions?: ReactNode; compact?: boolean }) {
   return (
     <div className="bg-bordeaux text-creme">
-      <div className="wrap pt-10 pb-12 md:pt-14 md:pb-16">
+      <div className={`wrap ${compact ? 'pt-7 pb-11 md:pt-12 md:pb-14' : 'pt-10 pb-12 md:pt-14 md:pb-16'}`}>
         {kicker && <p className="kicker text-or-3">{kicker}</p>}
-        <h1 className="display mt-2 text-[44px] text-creme md:text-[64px]">{title}</h1>
-        {children && <div className="mt-4 max-w-[62ch] text-[17px] text-creme/85">{children}</div>}
+        <h1 className={`display mt-2 text-creme ${compact ? 'text-[36px] md:text-[60px]' : 'text-[44px] md:text-[64px]'}`}>{title}</h1>
+        {children && <div className={`mt-3 max-w-[62ch] text-creme/85 ${compact ? 'text-[16px] md:text-[17px]' : 'text-[17px]'}`}>{children}</div>}
         {actions && <div className="mt-6 flex flex-wrap gap-3">{actions}</div>}
       </div>
     </div>

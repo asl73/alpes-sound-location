@@ -8,6 +8,7 @@ import { Photo } from '../../components/ui'
 import { eur, phoneHref } from '../../lib/format'
 import { packStock } from '../../lib/rules'
 import { EVENT_PAGES, PAGES } from '../../lib/seo'
+import { GUESTS, capacityOf, packFor } from '../../lib/advice'
 import { useCatalog, useQuote } from '../../lib/store'
 
 /** Une crête alpine qui se change en onde sonore : le motif du logo, à l'échelle de la page. */
@@ -51,19 +52,6 @@ function RidgeWave() {
   )
 }
 
-/** Nombre d'invités indiqué dans « Jusqu'à 120 personnes » (null pour un pack sans jauge). */
-const capacityOf = (audience: string | null | undefined) => {
-  const m = /(\d+)\s*personnes/i.exec(audience ?? '')
-  return m ? Number(m[1]) : null
-}
-
-const GUESTS = [
-  { label: 'Moins de 50', max: 50 },
-  { label: '50 à 120', max: 120 },
-  { label: '120 à 200', max: 200 },
-  { label: 'Plus de 200', max: Infinity },
-]
-
 /** Le geste le plus utile d'un loueur : vérifier sa date. */
 function HeroAvailability({ phone }: { phone: string }) {
   const { packs } = useCatalog()
@@ -72,13 +60,7 @@ function HeroAvailability({ phone }: { phone: string }) {
   const [guests, setGuests] = useState<number | null>(null)
   const shown = packs.slice(0, 4)
   // Pack conseillé : le plus petit dont la jauge couvre le nombre d'invités
-  const advised =
-    guests === null
-      ? null
-      : (shown
-          .map((k) => ({ k, cap: capacityOf(k.audience) }))
-          .filter((x) => x.cap !== null && x.cap >= guests)
-          .sort((a, b) => a.cap! - b.cap!)[0]?.k.id ?? 'devis')
+  const advised = guests === null ? null : (packFor(shown, guests)?.id ?? 'devis')
   return (
     <div id="votre-date" className="rounded-[14px] border border-nuit-3 bg-nuit-2 p-5 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.6)]">
       <p className="display text-[26px] text-creme">Votre date est-elle libre ?</p>

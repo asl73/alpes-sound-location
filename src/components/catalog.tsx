@@ -1,7 +1,8 @@
-import { CalendarDays, Check, Plus } from 'lucide-react'
+import { ArrowRight, CalendarDays, Check, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { addDays, dateLong, eur, isoWeekday, rangeLabel, todayParis } from '../lib/format'
+import { addDays, dateLong, eur, isoWeekday, phoneHref, rangeLabel, todayParis } from '../lib/format'
+import { capacityOf, pairingOf } from '../lib/advice'
 import { FORMULAS, firstBookableDay, packRetailValue, packStock, unitPrice } from '../lib/rules'
 import { useCatalog, useQuote, useToast } from '../lib/store'
 import type { Formula, Pack, Product } from '../lib/types'
@@ -15,14 +16,21 @@ export function PriceLine({ item, unit, compact = false }: { item: { price_24h: 
     { f: '24h', label: '24 h', v: item.price_24h },
     { f: 'weekend', label: 'Week-end', v: item.price_weekend },
   ]
+  // Le forfait choisi passe devant, en grand ; l'autre reste lisible en petit. En durée sur mesure, les deux à égalité.
+  const chosen = cells.find((c) => c.f === state.formula)
+  const ordered = chosen ? [chosen, ...cells.filter((c) => c !== chosen)] : cells
   return (
     <div className={`flex items-end gap-5 ${compact ? '' : 'flex-wrap'}`}>
-      {cells.map((c) => {
-        const active = state.formula === c.f
+      {ordered.map((c) => {
+        const active = c === chosen
+        const big = active || !chosen
         return (
           <div key={c.f} className="leading-tight">
-            <p className={`text-[12px] font-medium ${active ? 'text-bordeaux' : 'text-muted'}`}>{c.label}</p>
-            <p className={`tabular text-[18px] font-bold ${active ? 'text-ink' : 'text-ink/70'}`}>{c.v === 0 ? 'Offert' : eur(c.v)}</p>
+            <p className={`text-[12px] font-medium ${active ? 'text-bordeaux' : 'text-muted'}`}>
+              {c.label}
+              {active && <span className="sr-only"> (votre forfait)</span>}
+            </p>
+            <p className={`tabular font-bold ${big ? 'text-[20px] text-ink' : 'text-[15px] text-ink/65'}`}>{c.v === 0 ? 'Offert' : eur(c.v)}</p>
           </div>
         )
       })}
@@ -37,7 +45,7 @@ export function StockNote({ available, total }: { available: number | null; tota
   if (available === null) return <span className="text-[13px] text-muted">{total > 1 ? `${total} en stock` : 'En stock'}</span>
   if (available <= 0) return <Pill tone="bad">Indisponible à vos dates</Pill>
   if (available < total) return <Pill tone="warn">{available > 1 ? `${available} disponibles` : '1 disponible'} à vos dates</Pill>
-  return <Pill tone="ok">Disponible à vos dates</Pill>
+  return <Pill tone="ok">{total > 1 ? `${total} disponibles à vos dates` : 'Disponible à vos dates'}</Pill>
 }
 
 // ------------------------------------------------------------------ Ajout au devis
@@ -46,18 +54,14 @@ export function AddControl({ kind, id, name, max, disabled, disabledLabel }: { k
   const { qtyOf, setQty, add } = useQuote()
   const toast = useToast()
   const qty = qtyOf(kind, id)
-  if (disabled)
-    return (
-      <button type="button" className="btn btn-outline btn-sm" disabled>
-        {disabledLabel ?? 'Indisponible'}
-      </button>
-    )
+  if (disabled || max <= 0)
+    return <span className="inline-flex min-h-10 items-center text-[14px] font-semibold text-muted">{disabled ? (disabledLabel ?? 'Indisponible') : 'Indisponible'}</span>
   if (qty > 0) return <QtyStepper value={qty} onChange={(n) => setQty(kind, id, n)} max={Math.max(max, qty)} label={name} size="sm" />
   return (
     <button
       type="button"
       className="btn btn-primary btn-sm"
-      disabled={max <= 0}
+      aria-label={`Ajouter ${name} à ma réservation`}
       onClick={() => {
         add(kind, id)
         toast(`${name} ajouté à votre réservation`)
@@ -71,28 +75,40 @@ export function AddControl({ kind, id, name, max, disabled, disabledLabel }: { k
 // ------------------------------------------------------------------ Cartes
 
 export function ProductCard({ product }: { product: Product }) {
-  const { categories } = useCatalog()
+  const { categories, settings } = useCatalog()
   const { availability, available } = useQuote()
   const cat = categories.find((c) => c.id === product.category_id)
   const avail = availability ? available(product.id) : null
   const packOnly = product.rental_mode === 'pack_uniquement'
+  const pairing = pairingOf(product)
+  const capacity = capacityOf(product.summary)
+  // La marque n'est utile que si elle n'est pas déjà dans le nom
+  const brand = [product.brand, product.model].filter(Boolean).join(' ')
+  const showBrand = !!brand && !product.name.toLowerCase().includes((product.model ?? product.brand ?? '').toLowerCase())
+  const href = `/materiel/${product.slug}`
   return (
-    <article className="panel flex flex-col overflow-hidden">
-      <Link to={`/materiel/${product.slug}`} className="block aspect-[4/3] overflow-hidden" tabIndex={-1} aria-hidden="true">
+    <article className="panel group relative flex flex-col overflow-hidden transition-shadow hover:shadow-[0_10px_28px_-16px_rgb(42_14_26/0.45)]">
+      <div className="aspect-[4/3] overflow-hidden">
         <ProductVisual photo={product.photos[0]} icon={cat?.icon ?? 'box'} label={product.name} />
-      </Link>
+      </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div>
-          {(product.brand || product.model) && <p className="text-[13px] text-muted">{[product.brand, product.model].filter(Boolean).join(' ')}</p>}
-          <h3 className="text-[17px] leading-snug font-bold">
-            <Link to={`/materiel/${product.slug}`} className="hover:text-bordeaux">
+          <p className="min-h-[1.25rem] text-[13px] text-muted">{showBrand ? brand : capacity ? `Jusqu’à ${capacity} personnes` : ''}</p>
+          <h3 className="line-clamp-2 text-[17px] leading-snug font-bold">
+            {/* Toute la carte mène à la fiche ; le bouton Ajouter reste au-dessus */}
+            <Link to={href} className="after:absolute after:inset-0 group-hover:text-bordeaux">
               {product.name}
             </Link>
           </h3>
           <p className="mt-1 line-clamp-2 text-[14px] text-muted">{product.summary}</p>
+          {pairing && (
+            <p className={`mt-2 text-[13px] font-semibold ${pairing === 'alone' ? 'text-ok' : 'text-ink/80'}`}>
+              {pairing === 'alone' ? 'Fonctionne seul' : 'À associer avec une enceinte'}
+            </p>
+          )}
         </div>
         <PriceLine item={product} compact />
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
           <StockNote available={avail} total={product.quantity} />
           <AddControl
             kind="product"
@@ -103,9 +119,28 @@ export function ProductCard({ product }: { product: Product }) {
             disabledLabel="Uniquement en pack"
           />
         </div>
-        {product.rental_mode === 'sur_demande' && <p className="text-[13px] text-warn">Location soumise à validation.</p>}
+        {avail !== null && avail <= 0 && !packOnly && <UnavailableHelp phone={settings.company.phone} />}
+        {product.rental_mode === 'sur_demande' && (
+          <p className="text-[13px] text-muted">Réservé à la demande : vous payez en ligne, nous confirmons ensuite, et vous êtes remboursé si ce n’est pas possible.</p>
+        )}
+        <span className="inline-flex items-center gap-1 text-[14px] font-semibold text-bordeaux" aria-hidden="true">
+          Voir le détail <ArrowRight className="size-4 transition-transform duration-300 ease-out group-hover:translate-x-0.5" />
+        </span>
       </div>
     </article>
+  )
+}
+
+/** Article pris à ces dates : une issue plutôt qu'une impasse. */
+function UnavailableHelp({ phone }: { phone: string }) {
+  return (
+    <p className="relative z-10 flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
+      <span>Pris à ces dates :</span>
+      <DatesButton className="inline-flex min-h-9 items-center font-semibold text-bordeaux underline decoration-bordeaux/30 underline-offset-[3px]">autres dates</DatesButton>
+      <a href={phoneHref(phone)} className="inline-flex min-h-9 items-center font-semibold whitespace-nowrap text-bordeaux underline decoration-bordeaux/30 underline-offset-[3px]">
+        on trouve une solution : {phone}
+      </a>
+    </p>
   )
 }
 

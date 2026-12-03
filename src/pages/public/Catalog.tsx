@@ -5,59 +5,103 @@ import { PageHead } from '../../components/layout'
 import { useMeta } from '../../components/seo'
 import { PhotoStrip } from '../../components/gallery'
 import { CategoryIcon, Lightbox, Notice, Photo, ProductVisual } from '../../components/ui'
-import { eur } from '../../lib/format'
+import { eur, phoneHref } from '../../lib/format'
 import { packStock } from '../../lib/rules'
 import { PAGES, eventForPack, packMeta, privateMeta, productMeta } from '../../lib/seo'
 import { useCatalog, useQuote } from '../../lib/store'
+import { GUESTS, capacityOf, packFor } from '../../lib/advice'
+import type { Pack, Product } from '../../lib/types'
 import { useState } from 'react'
 import NotFound from './NotFound'
 
 export function CatalogPage() {
-  const { categories, products } = useCatalog()
-  const [params, setParams] = useSearchParams()
-  const active = params.get('categorie')
-  const shown = active ? categories.filter((c) => c.id === active) : categories
+  const { categories, products, packs, settings } = useCatalog()
+  const { state, end, datesError, availability, available } = useQuote()
+  const [params] = useSearchParams()
+  const [onlyFree, setOnlyFree] = useState(false)
   useMeta(PAGES['/materiel'])
+  const withItems = categories.filter((c) => products.some((p) => p.category_id === c.id))
+  const requested = params.get('categorie')
+  // Un lien ancien ou mal tapé (?categorie=xyz) affiche tout le catalogue plutôt qu'une page vide
+  const active = requested && withItems.some((c) => c.id === requested) ? requested : null
+  const unknown = !!requested && !active
+  const shown = active ? withItems.filter((c) => c.id === active) : withItems
+  const datesChosen = !!state.start && !!end && !datesError
+  const visible = (p: Product) => !onlyFree || !availability || available(p.id) > 0
+  const c = settings.company
 
   return (
     <>
-      <PageHead kicker="Catalogue" title="Le matériel">
-        Tout notre matériel se loue à l’unité, au forfait 24 h ou week-end. Indiquez vos dates pour voir ce qui est disponible.
+      <PageHead title="Le matériel" compact>
+        {datesChosen
+          ? 'La disponibilité à vos dates s’affiche sur chaque article.'
+          : 'Indiquez vos dates : la disponibilité de chaque article s’affiche aussitôt.'}{' '}
+        Matériel vérifié avant chaque départ, à retirer à {c.city} ou livré et installé en {c.area}.
       </PageHead>
       <div className="wrap -mt-6">
         <DatesBar />
-        <div className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Catégories">
-          {[{ id: null as string | null, name: 'Tout le matériel' }, ...categories].map((c) => {
-            const on = (c.id ?? null) === active
-            return (
-              <button
-                key={c.id ?? 'tout'}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => setParams(c.id ? { categorie: c.id } : {}, { replace: true })}
-                className={`shrink-0 rounded-full border px-4 py-2 text-[14px] font-semibold transition-colors ${on ? 'border-nuit bg-nuit text-creme' : 'border-line-2 bg-white hover:border-muted'}`}
-              >
-                {c.name}
-              </button>
-            )
-          })}
+        <ChooseHelp packs={packs} products={products} phone={c.phone} />
+        <div className="sticky z-30 -mx-4 mt-6 border-b border-line bg-paper px-4 py-3" style={{ top: 'calc(env(safe-area-inset-top, 0px) + 72px)' }}>
+          <div className="flex items-center gap-3">
+            <nav className="no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto" aria-label="Catégories">
+              {[{ id: null as string | null, name: 'Tout le matériel' }, ...withItems].map((cat) => {
+                const on = (cat.id ?? null) === active
+                return (
+                  <Link
+                    key={cat.id ?? 'tout'}
+                    to={cat.id ? `?categorie=${cat.id}` : '.'}
+                    replace
+                    preventScrollReset
+                    aria-current={on ? 'page' : undefined}
+                    className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-[14px] font-semibold whitespace-nowrap transition-colors ${on ? 'border-nuit bg-nuit text-creme' : 'border-line-2 bg-white hover:border-muted'}`}
+                  >
+                    {cat.name}
+                  </Link>
+                )
+              })}
+            </nav>
+            {availability && (
+              <label className="hidden shrink-0 cursor-pointer items-center gap-2 text-[14px] font-semibold sm:flex">
+                <input type="checkbox" className="size-4 accent-bordeaux" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />
+                Disponibles seulement
+              </label>
+            )}
+          </div>
+          {availability && (
+            <label className="mt-2 flex cursor-pointer items-center gap-2 text-[14px] font-semibold sm:hidden">
+              <input type="checkbox" className="size-4 accent-bordeaux" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />
+              Disponibles seulement
+            </label>
+          )}
         </div>
+        {unknown && (
+          <div className="mt-6">
+            <Notice tone="info">Cette catégorie n’existe plus : voici tout le matériel.</Notice>
+          </div>
+        )}
         <div className="mt-8 space-y-14">
-          {shown.map((c) => {
-            const list = products.filter((p) => p.category_id === c.id)
-            if (!list.length) return null
+          {shown.map((cat) => {
+            const list = products.filter((p) => p.category_id === cat.id && visible(p))
+            if (!list.length)
+              return onlyFree && active ? (
+                <p key={cat.id} className="text-muted">
+                  Rien de libre dans cette catégorie à vos dates.{' '}
+                  <button type="button" className="link" onClick={() => setOnlyFree(false)}>
+                    Tout afficher
+                  </button>
+                </p>
+              ) : null
             return (
-              <section key={c.id} aria-labelledby={`cat-${c.id}`}>
+              <section key={cat.id} aria-labelledby={`cat-${cat.id}`} className="scroll-mt-40">
                 <div className="mb-5 flex items-center gap-3">
                   <span className="grid size-10 place-items-center rounded-[6px] bg-nuit text-or-2">
-                    <CategoryIcon icon={c.icon} />
+                    <CategoryIcon icon={cat.icon} />
                   </span>
                   <div>
-                    <h2 id={`cat-${c.id}`} className="display text-[30px]">
-                      {c.name}
+                    <h2 id={`cat-${cat.id}`} className="display text-[30px]">
+                      {cat.name}
                     </h2>
-                    <p className="text-[14px] text-muted">{c.description}</p>
+                    <p className="text-[14px] text-muted">{cat.description}</p>
                   </div>
                 </div>
                 <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -69,22 +113,95 @@ export function CatalogPage() {
             )
           })}
         </div>
-        <div className="mt-14 flex flex-col items-start gap-4 rounded-[8px] bg-creme p-6 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-lg font-bold">Vous ne savez pas quoi choisir ?</p>
-            <p className="text-muted">Les packs réunissent le bon matériel pour chaque type de fête, à un prix plus doux.</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link to="/packs" className="btn btn-primary">
-              Voir les packs <ArrowRight className="size-4" />
-            </Link>
-            <Link to="/packs/sur-mesure" className="btn btn-outline">
-              Composer mon pack
-            </Link>
-          </div>
-        </div>
       </div>
     </>
+  )
+}
+
+/** « Vous ne savez pas quoi choisir ? » en haut du catalogue : nombre d'invités → pack conseillé, ou un appel. */
+function ChooseHelp({ packs, products, phone }: { packs: Pack[]; products: Product[]; phone: string }) {
+  const [guests, setGuests] = useState<number | null>(null)
+  const pack = guests === null ? null : packFor(packs, guests)
+  // Sono complète à l'unité dont la jauge couvre aussi ce nombre d'invités
+  const single =
+    guests === null
+      ? null
+      : (products
+          .map((p) => ({ p, cap: capacityOf(p.summary) }))
+          .filter((x) => x.cap !== null && x.cap >= guests)
+          .sort((a, b) => a.cap! - b.cap!)[0]?.p ?? null)
+  return (
+    <section className="mt-5 rounded-[8px] bg-creme p-5 md:p-6" aria-labelledby="choisir">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-10">
+        <div>
+          <h2 id="choisir" className="text-lg font-bold">
+            Vous ne savez pas quoi choisir ?
+          </h2>
+          <p className="mt-1 text-muted">
+            Dites-nous combien vous serez, ou appelez-nous au{' '}
+            <a href={phoneHref(phone)} className="font-semibold whitespace-nowrap text-bordeaux underline decoration-bordeaux/30 underline-offset-[3px]">
+              {phone}
+            </a>
+            .
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Nombre d’invités">
+            {GUESTS.map((g) => {
+              const on = guests === g.max
+              return (
+                <button
+                  key={g.label}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setGuests(on ? null : g.max)}
+                  className={`min-h-10 rounded-full border px-3.5 text-[14px] font-semibold transition-colors ${on ? 'border-bordeaux bg-bordeaux text-white' : 'border-line-2 bg-white hover:border-muted'}`}
+                >
+                  {g.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div className="lg:max-w-[46%] lg:pt-1" aria-live="polite">
+          {guests === null ? (
+            <div className="flex flex-wrap gap-3">
+              <Link to="/packs" className="btn btn-primary">
+                Voir les packs <ArrowRight className="size-4" />
+              </Link>
+              <Link to="/packs/sur-mesure" className="btn btn-outline">
+                Composer mon pack
+              </Link>
+            </div>
+          ) : pack ? (
+            <div>
+              <p className="text-[15px]">
+                Nous conseillons le <span className="font-bold text-bordeaux">{pack.name}</span>, le matériel déjà assorti
+                {pack.price_24h !== null && <>, dès <span className="tabular font-semibold">{eur(pack.price_24h)}</span></>}.
+                {single && (
+                  <>
+                    {' '}
+                    Pour le son seul :{' '}
+                    <Link to={`/materiel/${single.slug}`} className="link">
+                      {single.name}
+                    </Link>
+                    .
+                  </>
+                )}
+              </p>
+              <Link to={`/packs/${pack.slug}`} className="btn btn-primary mt-3">
+                Voir le {pack.name} <ArrowRight className="size-4" />
+              </Link>
+            </div>
+          ) : (
+            <div>
+              <p className="text-[15px]">Au-delà de 200 invités, nous composons l’installation avec vous.</p>
+              <Link to="/contact?devis=1" className="btn btn-primary mt-3">
+                Demander un devis
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
   )
 }
 

@@ -100,7 +100,6 @@ export function ProductVisual({
   return (
     <div className={`visual-placeholder flex h-full w-full flex-col items-center justify-center gap-2 text-or ${className}`} role="img" aria-label={label}>
       <CategoryIcon icon={icon} className={size === 'lg' ? 'size-14' : size === 'sm' ? 'size-6' : 'size-10'} />
-      {size !== 'sm' && <span className="text-[12px] font-medium text-creme/55">Photo à venir</span>}
     </div>
   )
 }
