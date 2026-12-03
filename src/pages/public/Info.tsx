@@ -1,5 +1,5 @@
 import { Mail, MapPin, Phone, Plus } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHead } from '../../components/layout'
 import { useMeta } from '../../components/seo'
@@ -8,6 +8,7 @@ import { api } from '../../lib/api'
 import { eur, phoneHref, rangeLabel } from '../../lib/format'
 import { PAGES, zoneFor } from '../../lib/seo'
 import { faqGroups } from '../../lib/faq'
+import { EVENT_TYPES } from '../../lib/rules'
 import type { Zone } from '../../lib/types'
 import { useAuth, useCatalog, useQuote } from '../../lib/store'
 
@@ -330,61 +331,187 @@ export function ContactPage() {
   return <ContactForm key={quote ? `devis-${packSlug ?? ''}` : 'contact'} quote={quote} packSlug={packSlug} />
 }
 
+const QUOTE_META = {
+  title: 'Devis sur mesure',
+  description: 'Mariage, fête de village, séminaire ou besoin particulier : décrivez votre événement en Savoie, nous vous envoyons un devis de sono et d’éclairage.',
+}
+
+const GUEST_CHOICES = ['Moins de 50', '50 à 120', '120 à 200', 'Plus de 200', 'Je ne sais pas encore']
+const LOGISTICS = [
+  { id: 'livraison', label: 'Livraison et reprise' },
+  { id: 'installation', label: 'Installation et réglage' },
+  { id: 'technicien', label: 'Un technicien pendant l’événement' },
+] as const
+
+type ContactFields = {
+  name: string
+  email: string
+  phone: string
+  subject: string
+  body: string
+  org: string
+  eventType: string
+  date: string
+  town: string
+  guests: string
+  logistics: string[]
+}
+type Errors = Partial<Record<'name' | 'email' | 'body' | 'date' | 'town', string>>
+
+const dateFr = (iso: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '')
+
 function ContactForm({ quote, packSlug }: { quote: boolean; packSlug?: string | null }) {
-  const { settings, packs } = useCatalog()
+  const { settings, packs, zones } = useCatalog()
   const { user } = useAuth()
   const { state: dates, end } = useQuote()
   // Pack déjà réservé (lien depuis l'accueil) : on pré-remplit la demande avec le pack et les dates
   const pack = packSlug ? packs.find((k) => k.slug === packSlug) : undefined
   const prefill = pack
-    ? `Bonjour, le ${pack.name} est déjà réservé${dates.start && end ? ` ${rangeLabel(dates.start, end).toLowerCase()}` : ' à mes dates'}. Pouvez-vous me proposer une solution (autres dates ou matériel équivalent) ?\n\nNombre d’invités : \nLieu : `
+    ? `Le ${pack.name} est déjà réservé${dates.start && end ? ` ${rangeLabel(dates.start, end).toLowerCase()}` : ' à mes dates'}. Pouvez-vous me proposer une solution (autres dates ou matériel équivalent) ?`
     : ''
-  useMeta(PAGES['/contact'])
+  useMeta(quote ? QUOTE_META : PAGES['/contact'])
   const c = settings.company
-  const [form, setForm] = useState({
-    name: user?.full_name ?? '',
-    email: user?.email ?? '',
-    phone: user?.phone ?? '',
-    subject: pack ? `${pack.name} déjà réservé : autre solution` : quote ? 'Demande de devis sur mesure' : '',
-    body: prefill,
+  const firstName = c.owner?.trim().split(/\s+/)[0] ?? ''
+  const towns = zones.flatMap((z) => z.description.split(/,\s*/).map((t) => t.trim())).filter(Boolean)
+
+  // Brouillon gardé le temps de la visite : quitter la page pour vérifier un pack ne fait rien perdre
+  const draftKey = `asl-contact-${quote ? 'devis' : 'message'}`
+  const [form, setForm] = useState<ContactFields>(() => {
+    const blank: ContactFields = {
+      name: user?.full_name ?? '',
+      email: user?.email ?? '',
+      phone: user?.phone ?? '',
+      subject: pack ? `${pack.name} déjà réservé : autre solution` : '',
+      body: prefill,
+      org: '',
+      eventType: '',
+      date: dates.start ?? '',
+      town: '',
+      guests: '',
+      logistics: [],
+    }
+    if (pack) return blank
+    try {
+      const saved = sessionStorage.getItem(draftKey)
+      return saved ? { ...blank, ...(JSON.parse(saved) as Partial<ContactFields>) } : blank
+    } catch {
+      return blank
+    }
   })
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
-  const [error, setError] = useState<string | null>(null)
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  const [errors, setErrors] = useState<Errors>({})
+  const [sendError, setSendError] = useState<string | null>(null)
+  const doneRef = useRef<HTMLDivElement>(null)
+  const set = (k: keyof ContactFields) => (e: { target: { value: string } }) => {
+    const value = e.target.value
+    setForm((f) => {
+      const next = { ...f, [k]: value }
+      try {
+        sessionStorage.setItem(draftKey, JSON.stringify(next))
+      } catch {
+        // stockage refusé : pas de brouillon
+      }
+      return next
+    })
+    if (k in errors) setErrors((er) => ({ ...er, [k]: undefined }))
+  }
+  // Le compte se charge parfois après le formulaire : on complète alors les coordonnées restées vides
+  useEffect(() => {
+    if (!user) return
+    setForm((f) => ({
+      ...f,
+      name: f.name || user.full_name || '',
+      email: f.email || user.email || '',
+      phone: f.phone || user.phone || '',
+    }))
+  }, [user])
+  const toggle = (id: string) => setForm((f) => ({ ...f, logistics: f.logistics.includes(id) ? f.logistics.filter((x) => x !== id) : [...f.logistics, id] }))
+
+  // Confirmation : on l'amène à l'écran et on y place le focus (elle remplace un formulaire plus haut)
+  useEffect(() => {
+    if (state !== 'sent') return
+    doneRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    doneRef.current?.focus({ preventScroll: true })
+  }, [state])
+
+  const validate = (): Errors => {
+    const er: Errors = {}
+    if (!form.name.trim()) er.name = 'Indiquez votre nom.'
+    if (!form.email.trim()) er.email = 'Indiquez votre adresse e-mail.'
+    else if (!/^\S+@\S+\.\S+$/.test(form.email)) er.email = 'Adresse incomplète : par exemple nom@gmail.com.'
+    if (quote) {
+      if (!form.date) er.date = 'Indiquez la date de votre événement.'
+      if (form.town.trim().length < 2) er.town = 'Indiquez la commune de votre événement.'
+    } else if (form.body.trim().length < 5) er.body = 'Écrivez votre message.'
+    return er
+  }
+
+  // La demande de devis part comme un message : ses réponses sont écrites en tête, lisibles telles quelles
+  const composed = (): { subject: string; body: string } => {
+    if (!quote) return { subject: form.subject, body: form.body }
+    const wants = LOGISTICS.filter((l) => form.logistics.includes(l.id)).map((l) => l.label.toLowerCase())
+    const lines = [
+      form.eventType && `Événement : ${form.eventType}`,
+      `Date : ${dateFr(form.date)}`,
+      `Commune : ${form.town.trim()}`,
+      form.guests && `Invités : ${form.guests}`,
+      form.org.trim() && `Structure : ${form.org.trim()}`,
+      `Souhaité : ${wants.length ? wants.join(', ') : 'retrait sur place'}`,
+    ].filter(Boolean)
+    const subject = form.subject || `Devis : ${form.eventType || 'événement'} le ${dateFr(form.date)} à ${form.town.trim()}`
+    return { subject, body: `${lines.join('\n')}${form.body.trim() ? `\n\n${form.body.trim()}` : ''}` }
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    setError(null)
-    if (!form.name.trim() || !/^\S+@\S+\.\S+$/.test(form.email) || form.body.trim().length < 5) {
-      setError('Indiquez votre nom, une adresse e-mail valide et votre message.')
+    setSendError(null)
+    const er = validate()
+    setErrors(er)
+    // Dans l'ordre de la page : l'événement d'abord, puis les coordonnées
+    const first = (quote ? (['date', 'town', 'name', 'email'] as const) : (['name', 'email', 'body'] as const)).find((k) => er[k])
+    if (first) {
+      document.getElementById(`c-${first}`)?.focus()
       return
     }
     setState('sending')
     try {
-      await api.sendContact(form)
+      const { subject, body } = composed()
+      await api.sendContact({ name: form.name, email: form.email, phone: form.phone, subject, body })
+      try {
+        sessionStorage.removeItem(draftKey)
+      } catch {
+        // rien à nettoyer
+      }
       setState('sent')
     } catch (err) {
-      setError((err as Error).message)
+      setSendError(`${(err as Error).message} Vous pouvez aussi nous appeler au ${c.phone}.`)
       setState('idle')
     }
   }
 
+  const errorCount = Object.values(errors).filter(Boolean).length
+
   return (
     <>
       {quote ? (
-        <PageHead title="Devis sur mesure">
-          Mairie, association, entreprise, durée particulière, livraison en station ou technicien sur place : décrivez votre événement, nous vous envoyons un
-          devis {settings.booking.response_delay}.
+        <PageHead title="Devis sur mesure" compact>
+          Mariage, fête de village, séminaire ou besoin particulier : décrivez votre événement, nous vous proposons le bon matériel et un prix{' '}
+          {settings.booking.response_delay}.
         </PageHead>
       ) : (
-        <PageHead title="Nous contacter">
-          Une question sur le matériel, une date à vérifier, un événement particulier ? Écrivez-nous ou appelez directement.
+        <PageHead title="Nous contacter" compact>
+          Une question sur le matériel, une date à vérifier ? Écrivez-nous ou appelez directement. Réponse {settings.booking.response_delay}.
         </PageHead>
       )}
-      <div className="wrap mt-12 grid gap-10 lg:grid-cols-[1fr_1.3fr]">
+      <div className="wrap mt-10 grid gap-10 lg:mt-12 lg:grid-cols-[1fr_1.3fr]">
         <div className="space-y-5">
+          {firstName && (
+            <p className="text-[17px]">
+              Vous parlerez à <span className="font-bold">{firstName}</span>, qui s’occupe de votre location du début à la fin.
+            </p>
+          )}
           <a href={phoneHref(c.phone)} className="panel flex items-center gap-4 p-5 hover:border-bordeaux/40">
-            <span className="grid size-11 place-items-center rounded-[6px] bg-nuit text-or-2">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[6px] bg-nuit text-or-2">
               <Phone className="size-5" strokeWidth={1.7} />
             </span>
             <span>
@@ -393,66 +520,168 @@ function ContactForm({ quote, packSlug }: { quote: boolean; packSlug?: string | 
             </span>
           </a>
           <div className="panel flex items-center gap-4 p-5">
-            <span className="grid size-11 place-items-center rounded-[6px] bg-nuit text-or-2">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[6px] bg-nuit text-or-2">
               <Mail className="size-5" strokeWidth={1.7} />
             </span>
             <span className="min-w-0">
               <span className="block text-[13px] text-muted">E-mail</span>
-              <span className="block font-bold break-all">
-                <CopyText text={c.email} />
+              <span className="flex items-center gap-1.5">
+                <a href={`mailto:${c.email}`} className="font-bold [overflow-wrap:anywhere] hover:text-bordeaux">
+                  {c.email}
+                </a>
+                <CopyText text={c.email} label="" />
               </span>
             </span>
           </div>
           <div className="panel flex items-center gap-4 p-5">
-            <span className="grid size-11 place-items-center rounded-[6px] bg-nuit text-or-2">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[6px] bg-nuit text-or-2">
               <MapPin className="size-5" strokeWidth={1.7} />
             </span>
             <span>
-              <span className="block text-[13px] text-muted">Retrait du matériel, sur rendez-vous</span>
+              <span className="block text-[13px] text-muted">Adresse, retrait sur rendez-vous</span>
               <span className="block font-bold">
                 {c.address}, {c.postal_code} {c.city}
               </span>
+              <span className="block text-[14px] text-muted">Livraison en {c.area}</span>
             </span>
           </div>
+          {quote ? (
+            <p className="text-[15px] text-muted">
+              Date et matériel déjà choisis ?{' '}
+              <Link to="/packs" className="link">
+                Réservez directement en ligne
+              </Link>
+              . Ce formulaire est pour les besoins particuliers.
+            </p>
+          ) : (
+            <p className="text-[15px] text-muted">
+              Vous voulez un prix pour votre événement ?{' '}
+              <Link to="/contact?devis=1" className="link">
+                Demandez un devis
+              </Link>
+              .
+            </p>
+          )}
         </div>
 
-        <div className="panel p-5 md:p-7">
+        <div className="panel order-first p-5 md:p-7 lg:order-none">
           {state === 'sent' ? (
-            <div className="py-6 text-center">
-              <p className="display text-[34px]">Message envoyé</p>
-              <p className="mx-auto mt-2 max-w-sm text-muted">Merci {form.name.split(' ')[0]}, nous vous répondons {settings.booking.response_delay}.</p>
+            <div ref={doneRef} tabIndex={-1} role="status" className="py-6 text-center outline-none">
+              <p className="display text-[34px]">{quote ? 'Demande de devis envoyée' : 'Message envoyé'}</p>
+              <p className="mx-auto mt-2 max-w-sm text-muted">
+                Merci {form.name.split(' ')[0]}, nous vous répondons {settings.booking.response_delay} à {form.email}.
+              </p>
+              {quote && (
+                <dl className="mx-auto mt-5 max-w-sm rounded-[8px] bg-creme p-4 text-left text-[15px]">
+                  {[
+                    ['Événement', form.eventType],
+                    ['Date', dateFr(form.date)],
+                    ['Commune', form.town],
+                    ['Invités', form.guests],
+                  ]
+                    .filter(([, v]) => v)
+                    .map(([k, v]) => (
+                      <div key={k} className="flex gap-2">
+                        <dt className="text-muted">{k} :</dt>
+                        <dd className="font-semibold">{v}</dd>
+                      </div>
+                    ))}
+                </dl>
+              )}
+              <p className="mt-4 text-[15px] text-muted">
+                Une précision à ajouter ? Appelez le{' '}
+                <a href={phoneHref(c.phone)} className="link whitespace-nowrap">
+                  {c.phone}
+                </a>
+                .
+              </p>
               <Link to="/" className="btn btn-outline mt-6">
                 Retour à l’accueil
               </Link>
             </div>
           ) : (
             <form onSubmit={submit} className="grid gap-4" noValidate>
-              <h2 className="text-xl font-bold">{quote ? 'Votre demande de devis' : 'Envoyer un message'}</h2>
+              <h2 className="text-xl font-bold">{quote ? 'Votre événement' : 'Envoyer un message'}</h2>
+              {quote && (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Date" htmlFor="c-date" error={errors.date}>
+                      <input id="c-date" className="input" type="date" value={form.date} onChange={set('date')} required />
+                    </Field>
+                    <Field label="Commune" htmlFor="c-town" error={errors.town}>
+                      <input id="c-town" className="input" list="c-towns" value={form.town} onChange={set('town')} autoComplete="address-level2" required />
+                    </Field>
+                    <datalist id="c-towns">
+                      {towns.map((t) => (
+                        <option key={t} value={t} />
+                      ))}
+                    </datalist>
+                    <Field label="Type d’événement" htmlFor="c-type" optional>
+                      <select id="c-type" className="input" value={form.eventType} onChange={set('eventType')}>
+                        <option value="">Choisir…</option>
+                        {EVENT_TYPES.map((t) => (
+                          <option key={t}>{t}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="Nombre d’invités" htmlFor="c-guests" optional>
+                      <select id="c-guests" className="input" value={form.guests} onChange={set('guests')}>
+                        <option value="">Choisir…</option>
+                        {GUEST_CHOICES.map((g) => (
+                          <option key={g}>{g}</option>
+                        ))}
+                      </select>
+                    </Field>
+                  </div>
+                  <fieldset>
+                    <legend className="label">Vous souhaitez</legend>
+                    <div className="flex flex-wrap gap-x-6 gap-y-1">
+                      {LOGISTICS.map((l) => (
+                        <label key={l.id} className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-[15px]">
+                          <input type="checkbox" className="size-4 accent-bordeaux" checked={form.logistics.includes(l.id)} onChange={() => toggle(l.id)} />
+                          {l.label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <hr className="border-line" />
+                </>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Nom" htmlFor="c-name">
+                <Field label="Nom" htmlFor="c-name" error={errors.name}>
                   <input id="c-name" className="input" autoComplete="name" value={form.name} onChange={set('name')} required />
                 </Field>
-                <Field label="Téléphone" htmlFor="c-phone" optional>
+                <Field label="Téléphone" htmlFor="c-phone" optional hint={quote ? 'Pour vous rappeler si une précision manque.' : undefined}>
                   <input id="c-phone" className="input" type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} />
                 </Field>
               </div>
-              <Field label="E-mail" htmlFor="c-email">
+              <Field label="E-mail" htmlFor="c-email" error={errors.email}>
                 <input id="c-email" className="input" type="email" autoComplete="email" value={form.email} onChange={set('email')} required />
               </Field>
-              <Field label="Sujet" htmlFor="c-subject" optional>
-                <input id="c-subject" className="input" value={form.subject} onChange={set('subject')} placeholder="Mariage le 13 juin, fête de village…" />
+              {quote ? (
+                <Field label="Mairie, association ou entreprise" htmlFor="c-org" optional>
+                  <input id="c-org" className="input" autoComplete="organization" value={form.org} onChange={set('org')} />
+                </Field>
+              ) : (
+                <Field label="Sujet" htmlFor="c-subject" optional>
+                  <input id="c-subject" className="input" value={form.subject} onChange={set('subject')} placeholder="Question sur une enceinte, une disponibilité…" />
+                </Field>
+              )}
+              <Field
+                label={quote ? 'Précisions' : 'Message'}
+                htmlFor="c-body"
+                optional={quote}
+                error={errors.body}
+                hint={quote ? 'Lieu (salle, plein air), horaires, matériel que vous avez déjà…' : undefined}
+              >
+                <textarea id="c-body" className="input min-h-32" value={form.body} onChange={set('body')} required={!quote} />
               </Field>
-              <Field label="Message" htmlFor="c-body">
-                <textarea
-                  id="c-body"
-                  className="input min-h-36"
-                  value={form.body}
-                  onChange={set('body')}
-                  placeholder={quote ? 'Date et lieu, type d’événement, nombre de personnes, matériel souhaité, livraison ou installation…' : undefined}
-                  required
-                />
-              </Field>
-              {error && <Notice tone="bad">{error}</Notice>}
+              {errorCount > 0 && (
+                <p className="text-[14px] font-medium text-bad" role="alert" key={JSON.stringify(errors)}>
+                  {errorCount > 1 ? `${errorCount} champs à compléter, signalés en rouge.` : 'Un champ à compléter, signalé en rouge.'}
+                </p>
+              )}
+              {sendError && <Notice tone="bad">{sendError}</Notice>}
               <div>
                 <button type="submit" className="btn btn-primary" disabled={state === 'sending'}>
                   {state === 'sending' && <Spinner className="size-4" />} {quote ? 'Envoyer ma demande de devis' : 'Envoyer le message'}

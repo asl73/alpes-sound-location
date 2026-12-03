@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, Copy, Disc3, Cable, Lightbulb, Mic, Minus, Plus, Speaker, X, Package, LoaderCircle } from 'lucide-react'
-import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
+import { isValidElement, cloneElement, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { EMBLEM, LOCKUP } from './logoPaths'
 import type { Tone } from '../lib/rules'
@@ -121,14 +121,28 @@ export function Field({
   htmlFor?: string
   optional?: boolean
 }) {
+  const msgId = htmlFor && (error || hint) ? `${htmlFor}-aide` : undefined
+  // Le champ annonce son aide ou son erreur aux lecteurs d'écran, et se signale invalide
+  const field =
+    isValidElement<{ 'aria-describedby'?: string; 'aria-invalid'?: boolean }>(children) && msgId
+      ? cloneElement(children, { 'aria-describedby': msgId, 'aria-invalid': error ? true : undefined })
+      : children
   return (
     <div>
       <label className="label" htmlFor={htmlFor}>
         {label}
         {optional && <span className="ml-1 font-normal text-muted">(facultatif)</span>}
       </label>
-      {children}
-      {error ? <p className="mt-1.5 text-[13px] font-medium text-bad">{error}</p> : hint ? <p className="hint">{hint}</p> : null}
+      {field}
+      {error ? (
+        <p id={msgId} className="mt-1.5 text-[13px] font-medium text-bad">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={msgId} className="hint">
+          {hint}
+        </p>
+      ) : null}
     </div>
   )
 }

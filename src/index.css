@@ -158,7 +158,7 @@ dd {
     @apply mt-1.5 text-[13px] leading-snug text-muted;
   }
   .input {
-    @apply min-h-11 w-full rounded-[5px] border border-line-2 bg-white px-3 text-[16px] text-ink transition-colors placeholder:text-muted hover:border-muted focus:border-bordeaux focus:ring-2 focus:ring-bordeaux/15 focus:outline-none disabled:bg-paper;
+    @apply min-h-11 w-full rounded-[5px] border border-[#9a8780] bg-white px-3 text-[16px] text-ink transition-colors placeholder:text-muted hover:border-muted focus:border-bordeaux focus:ring-2 focus:ring-bordeaux/35 focus:outline-none disabled:bg-paper aria-invalid:border-bad aria-invalid:ring-1 aria-invalid:ring-bad/40;
   }
   textarea.input {
     @apply py-2.5 leading-normal;
