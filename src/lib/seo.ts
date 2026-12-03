@@ -192,6 +192,10 @@ export const PAGES: Record<string, Meta> = {
     description:
       'Choisissez vos dates et votre matériel de sono et d’éclairage : les disponibilités s’affichent en direct, la réservation se confirme en ligne.',
   },
+  '/questions-frequentes': {
+    title: 'Questions fréquentes',
+    description: 'Réservation, paiement, annulation, livraison, installation et matériel : les réponses aux questions sur la location de sono et d’éclairage en Savoie.',
+  },
   '/cgv': {
     title: 'Conditions de location',
     description: 'Conditions générales de location du matériel de sonorisation et d’éclairage : réservation, paiement, caution, durée, annulation.',

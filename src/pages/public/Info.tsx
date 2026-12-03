@@ -1,17 +1,88 @@
-import { Mail, MapPin, Phone } from 'lucide-react'
+import { Mail, MapPin, Phone, Plus } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { PageHead } from '../../components/layout'
 import { useMeta } from '../../components/seo'
-import { CopyText, Field, Notice, Spinner } from '../../components/ui'
+import { CopyText, Field, Notice, Photo, Spinner } from '../../components/ui'
 import { api } from '../../lib/api'
 import { eur, phoneHref, rangeLabel } from '../../lib/format'
-import { PAGES } from '../../lib/seo'
+import { PAGES, zoneFor } from '../../lib/seo'
+import { faqGroups } from '../../lib/faq'
+import type { Zone } from '../../lib/types'
 import { useAuth, useCatalog, useQuote } from '../../lib/store'
 
 // ------------------------------------------------------------------ Prestations
 
 const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
+
+/** « Votre commune » → le tarif de sa zone, avec et sans installation. */
+function TownPrice({ zones, install }: { zones: Zone[]; install: number | null }) {
+  const { settings } = useCatalog()
+  const [town, setTown] = useState('')
+  const towns = zones.flatMap((z) => z.description.split(/,\s*/).map((t) => t.trim())).filter(Boolean)
+  const query = town.trim()
+  const zone = query.length >= 3 ? zoneFor(zones, query) : null
+  // Nom tel qu'il est écrit dans nos zones (« chambery » → « Chambéry »)
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const name = towns.find((t) => norm(t) === norm(query)) ?? query
+  const phone = settings.company.phone
+  return (
+    <div className="rounded-[8px] bg-creme p-5">
+      <label htmlFor="commune" className="block font-bold">
+        Votre commune
+      </label>
+      <input
+        id="commune"
+        className="input mt-2 max-w-sm"
+        list="communes"
+        value={town}
+        onChange={(e) => setTown(e.target.value)}
+        placeholder="Montmélian, Chambéry, Annecy…"
+        autoComplete="address-level2"
+      />
+      <datalist id="communes">
+        {towns.map((t) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
+      <div className="mt-3 min-h-[3rem] text-[15px]" aria-live="polite">
+        {query.length < 3 ? null : zone ? (
+          zone.price === null ? (
+            <p>
+              <span className="font-semibold">{name}</span> : livraison sur devis ({lowerFirst(zone.name)}).{' '}
+              <Link to="/contact?devis=1" className="link">
+                Demander un prix
+              </Link>
+              , réponse {settings.booking.response_delay}.
+            </p>
+          ) : (
+            <p className="tabular">
+              <span className="font-semibold">{name}</span> : livraison et reprise <span className="font-bold">{eur(zone.price)}</span>
+              {install !== null && (
+                <>
+                  , avec installation et démontage <span className="font-bold">{eur(zone.price + install)}</span>
+                </>
+              )}
+              .
+            </p>
+          )
+        ) : (
+          <p>
+            Cette commune n’est pas dans notre liste.{' '}
+            <Link to="/contact?devis=1" className="link">
+              Demandez-nous le prix
+            </Link>{' '}
+            ou appelez le{' '}
+            <a href={phoneHref(phone)} className="link whitespace-nowrap">
+              {phone}
+            </a>
+            .
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
 
 export function ServicesPage() {
   const { zones, services, settings, products, packs } = useCatalog()
@@ -20,129 +91,231 @@ export function ServicesPage() {
   const install = services.find((s) => s.id === 'installation')
   const tech = services.find((s) => s.id === 'technicien')
   const b = settings.booking
+  const c = settings.company
+  const prices = zones.map((z) => z.price).filter((v): v is number => v !== null)
+  const minZone = prices.length ? Math.min(...prices) : null
+  const installPrice = install?.price ?? null
   useMeta(PAGES['/prestations'])
+
+  // Une phrase par formule : le détail des prix est dans le tableau juste dessous
+  const formulas = [
+    { title: 'Vous venez le chercher', price: 'Gratuit', text: `À ${c.city}, ${c.address}.` },
+    { title: 'Nous livrons', price: minZone !== null ? `dès ${eur(minZone)}` : 'Selon la distance', text: 'Aller et reprise compris.' },
+    {
+      title: 'Nous livrons et installons',
+      price: minZone !== null && installPrice !== null ? `dès ${eur(minZone + installPrice)}` : 'Sur devis',
+      text: 'Tout est prêt quand vous arrivez, et démonté après.',
+    },
+  ]
+
   return (
     <>
-      <PageHead kicker="Prestations" title="Livraison et installation">
-        Venez chercher le matériel à {settings.company.city}, ou laissez-nous le livrer, l’installer et le régler pour vous.
+      <PageHead
+        title="Livraison et installation"
+        compact
+        actions={
+          <>
+            <Link to="/packs" className="btn btn-gold">
+              Choisir mon matériel
+            </Link>
+            <a href={phoneHref(c.phone)} className="btn btn-dark tabular">
+              <Phone className="size-[18px]" strokeWidth={1.8} /> {c.phone}
+            </a>
+          </>
+        }
+      >
+        Venez chercher le matériel, ou laissez-nous le livrer et l’installer.
       </PageHead>
 
-      <div className="wrap mt-12 grid gap-12 lg:grid-cols-[1.2fr_1fr]">
-        <section aria-labelledby="livraison">
-          <h2 id="livraison" className="display text-[34px]">
-            Livraison et reprise
+      <section className="wrap mt-12" aria-labelledby="formules">
+        <h2 id="formules" className="sr-only">
+          Les formules
+        </h2>
+        <ol className="grid gap-px overflow-hidden rounded-[8px] border border-line bg-line md:grid-cols-3">
+          {formulas.map((f) => (
+            <li key={f.title} className="bg-white p-5">
+              <h3 className="font-bold">{f.title}</h3>
+              <p className="tabular mt-1 text-xl font-bold text-bordeaux">{f.price}</p>
+              <p className="mt-1 text-[15px] text-muted">{f.text}</p>
+            </li>
+          ))}
+        </ol>
+        {tech && (
+          <p className="mt-4 text-[15px] text-ink/80">
+            <span className="font-semibold">En option :</span> {lowerFirst(tech.name)},{' '}
+            <span className="tabular font-semibold">{eur(tech.price)}</span> {tech.unit_label}.
+          </p>
+        )}
+      </section>
+
+      <section className="wrap mt-16 grid gap-8 lg:grid-cols-[1.2fr_1fr]" aria-labelledby="tarifs">
+        <div>
+          <h2 id="tarifs" className="display text-[34px]">
+            Combien pour chez vous ?
           </h2>
-          <p className="mt-2 text-muted">Nous déposons le matériel avant l’événement et revenons le chercher ensuite. Le prix couvre les deux trajets.</p>
+          <p className="mt-2 text-muted">Selon la distance par la route depuis {c.city}.</p>
+          <div className="mt-5">
+            <TownPrice zones={zones} install={installPrice} />
+          </div>
           <div className="panel mt-5 overflow-hidden">
             <table className="w-full text-left text-[15px]">
+              <caption className="sr-only">Prix de la livraison et de l’installation selon la distance</caption>
               <thead className="bg-nuit text-[13px] text-creme">
                 <tr>
-                  <th className="px-4 py-2.5 font-semibold">Distance depuis {settings.company.city}</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">Prix</th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">Où ?</th>
+                  <th scope="col" className="hidden px-4 py-2.5 text-right font-semibold sm:table-cell">Livraison</th>
+                  {installPrice !== null && (
+                    <th scope="col" className="hidden px-4 py-2.5 text-right font-semibold whitespace-nowrap sm:table-cell">
+                      Avec installation
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                <tr className="border-t border-line">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold">Retrait sur place</p>
-                    <p className="text-[13px] text-muted">
-                      {settings.company.address}, {settings.company.postal_code} {settings.company.city}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3 text-right font-bold">Gratuit</td>
-                </tr>
                 {zones.map((z) => (
                   <tr key={z.id} className="border-t border-line align-top">
-                    <td className="px-4 py-3">
+                    <th scope="row" className="px-4 py-3 font-normal">
                       <p className="font-semibold">{z.name}</p>
-                      <p className="text-[13px] text-muted">{z.description}</p>
-                    </td>
-                    <td className="tabular px-4 py-3 text-right font-bold whitespace-nowrap">{eur(z.price)}</td>
+                      <p className="text-[15px] text-muted">{z.description}</p>
+                      {/* Sur téléphone, les prix passent sous la zone plutôt qu'en colonnes trop étroites */}
+                      {z.price !== null && (
+                        <p className="tabular mt-1.5 sm:hidden">
+                          Livraison <span className="font-bold">{eur(z.price)}</span>
+                          {installPrice !== null && (
+                            <>
+                              {' '}
+                              · avec installation <span className="font-bold">{eur(z.price + installPrice)}</span>
+                            </>
+                          )}
+                        </p>
+                      )}
+                      {z.price === null && (
+                        <Link to="/contact?devis=1" className="link mt-1 inline-block text-[15px]">
+                          Demander un prix
+                        </Link>
+                      )}
+                    </th>
+                    <td className="tabular hidden px-4 py-3 text-right font-bold whitespace-nowrap sm:table-cell">{eur(z.price)}</td>
+                    {installPrice !== null && (
+                      <td className="tabular hidden px-4 py-3 text-right font-bold whitespace-nowrap sm:table-cell">{z.price === null ? 'Sur devis' : eur(z.price + installPrice)}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </section>
-
-        <div className="space-y-6">
-          {install && (
-            <section className="panel p-6">
-              <h2 className="display text-[28px]">{install.name}</h2>
-              <p className="mt-2 text-ink/80">{install.description}</p>
-              <p className="tabular mt-4 text-xl font-bold">
-                {eur(install.price)} <span className="text-[15px] font-normal text-muted">{install.unit_label}</span>
-              </p>
-            </section>
-          )}
-          {tech && (
-            <section className="panel p-6">
-              <h2 className="display text-[28px]">{tech.name}</h2>
-              <p className="mt-2 text-ink/80">{tech.description}</p>
-              <p className="tabular mt-4 text-xl font-bold">
-                {eur(tech.price)} <span className="text-[15px] font-normal text-muted">{tech.unit_label}</span>
-              </p>
-            </section>
-          )}
         </div>
-      </div>
+        <figure className="lg:pt-[4.25rem]">
+          <div className="aspect-[4/3] overflow-hidden rounded-[8px] lg:aspect-[4/5]">
+            <Photo src="/photos/salle-poutres.jpg" alt="Deux enceintes sur pieds et un jeu de lumière installés dans une salle aux poutres apparentes" sizes="(min-width: 1024px) 480px, 100vw" />
+          </div>
+          <figcaption className="mt-2 text-[14px] text-muted">Une de nos installations.</figcaption>
+        </figure>
+      </section>
 
       <section className="wrap mt-16" aria-labelledby="conditions">
         <h2 id="conditions" className="display text-[34px]">
-          Les conditions en bref
+          Bon à savoir
         </h2>
-        <div className="mt-5 grid gap-px overflow-hidden rounded-[8px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            ['Paiement', `Acompte de ${b.deposit_percent} % ou totalité, au choix, payé en ligne par carte au moment de réserver. La réservation est confirmée aussitôt.`],
-            ['Solde', `Si vous avez payé l’acompte : ${lowerFirst(b.balance_note)}`],
-            ['Caution', `${eur(b.caution_amount)} par ${b.caution_method}${special > b.caution_amount ? ` (${eur(special)} pour certains packs et articles, indiqué sur leur fiche)` : ''}.`],
-            ['Annulation', `${b.cancellation_early} ${b.cancellation_late}`],
-          ].map(([t, d]) => (
-            <div key={t} className="bg-white p-5">
-              <p className="font-bold">{t}</p>
-              <p className="mt-1 text-[15px] text-muted">{d}</p>
+        <dl className="mt-5 grid gap-x-10 gap-y-4 text-[15px] md:grid-cols-2">
+          {(
+            [
+              ['Paiement', `Acompte de ${b.deposit_percent} % ou totalité, par carte en ligne. Mairies, associations, entreprises : virement ou chèque possibles.`],
+              ['Caution', `${eur(b.caution_amount)}${special > b.caution_amount ? ` (${eur(special)} pour certains packs)` : ''}, par ${b.caution_method}.`],
+              ['Sur place', 'Une prise électrique à proximité. Dehors, un abri contre la pluie (tonnelle ou barnum).'],
+              ['Réservation', `Au moins ${b.min_notice_days} jours avant. Pour un mariage ou un week-end de juin, plusieurs mois avant.`],
+            ] as [string, ReactNode][]
+          ).map(([t, d]) => (
+            <div key={t}>
+              <dt className="font-bold">{t}</dt>
+              <dd className="mt-0.5 text-muted">{d}</dd>
             </div>
           ))}
-        </div>
-        <p className="mt-3 text-[14px] text-muted">
-          Le détail figure dans nos{' '}
-          <Link to="/cgv" className="link">
-            conditions générales de location
+        </dl>
+        <p className="mt-5 text-[14px] text-muted">
+          Solde, annulation, casse :{' '}
+          <Link to="/questions-frequentes" className="link">
+            toutes les questions fréquentes
           </Link>
           .
         </p>
       </section>
 
-      <section className="wrap mt-16" aria-labelledby="faq">
-        <h2 id="faq" className="display text-[34px]">
-          Questions fréquentes
-        </h2>
-        <div className="mt-5 divide-y divide-line rounded-[8px] border border-line bg-white">
-          {[
-            ['Faut-il des connaissances techniques ?', 'Non. Le matériel est réglé et testé avant chaque location, et nous vous montrons les branchements au retrait. Avec l’installation, tout est prêt quand vous arrivez.'],
-            ['Peut-on brancher un téléphone ?', 'Oui, en Bluetooth ou avec un câble jack, sur la table de mixage ou directement sur les enceintes Alto TS410.'],
-            ['Le matériel peut-il aller dehors ?', 'Oui, à condition qu’il reste à l’abri de la pluie et de l’humidité : prévoyez une tonnelle ou un barnum, et une prise électrique à proximité.'],
-            ['Que se passe-t-il en cas de casse ?', 'Le matériel est sous votre responsabilité pendant la location. La caution couvre les dégâts éventuels ; elle vous est rendue au retour si tout est en ordre.'],
-            ['Combien de temps à l’avance réserver ?', `Au moins ${b.min_notice_days} jours avant. Pour un mariage ou un week-end de juin, réservez plusieurs mois à l’avance.`],
-            ...((b.custom_discount_percent ?? 0) > 0
-              ? [['Peut-on composer son propre pack ?', `Oui, avec « Composez votre pack » : choisissez le son, les micros et la lumière article par article. Dès ${b.custom_discount_min_items ?? 3} articles différents loués à l’unité, ${Math.round(b.custom_discount_percent ?? 0)} % de remise s’appliquent automatiquement.`]]
-              : []),
-            ['Et pour une durée sur mesure ?', `Choisissez « Durée sur mesure » dans votre réservation : nous vous envoyons le prix ${b.response_delay}, puis vous réglez en ligne l’acompte ou la totalité. Même chose pour une livraison en station ou un article loué sur demande.`],
-          ].map(([q, a]) => (
-            <details key={q} className="group px-5 py-4">
-              <summary className="cursor-pointer list-none font-semibold marker:hidden">
-                <span className="flex items-center justify-between gap-4">
-                  {q}
-                  <span className="text-xl text-or transition-transform group-open:rotate-45" aria-hidden="true">
-                    +
-                  </span>
-                </span>
-              </summary>
-              <p className="mt-2 text-[15px] text-ink/80">{a}</p>
-            </details>
-          ))}
+      <section className="wrap mt-16">
+        <div className="flex flex-col items-start gap-5 rounded-[20px] bg-bordeaux px-6 py-9 text-creme md:flex-row md:items-center md:justify-between md:px-10">
+          <h2 className="display text-[32px] text-white md:text-[40px]">On s’occupe de tout ?</h2>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/packs" className="btn btn-gold">
+              Choisir mon matériel
+            </Link>
+            <Link to="/contact?devis=1" className="btn btn-dark">
+              Demander un devis
+            </Link>
+          </div>
         </div>
       </section>
+    </>
+  )
+}
+
+// ------------------------------------------------------------------ Questions fréquentes
+
+export function FaqPage() {
+  const { settings } = useCatalog()
+  const groups = faqGroups(settings)
+  const c = settings.company
+  useMeta(PAGES['/questions-frequentes'])
+  return (
+    <>
+      <PageHead title="Questions fréquentes" compact>
+        Vous ne trouvez pas votre réponse ? Appelez-nous au{' '}
+        <a href={phoneHref(c.phone)} className="font-semibold whitespace-nowrap text-or-3 underline decoration-or-3/40 underline-offset-[3px]">
+          {c.phone}
+        </a>
+        .
+      </PageHead>
+      <div className="wrap mt-10 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <nav className="lg:sticky lg:top-28 lg:self-start" aria-label="Thèmes">
+          <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-1">
+            {groups.map((g) => (
+              <li key={g.id}>
+                <a href={`#${g.id}`} className="inline-flex min-h-10 items-center rounded-full border border-line-2 bg-white px-4 text-[14px] font-semibold hover:border-muted lg:rounded-[6px] lg:border-0 lg:bg-transparent lg:px-0 lg:hover:text-bordeaux">
+                  {g.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="space-y-12">
+          {groups.map((g) => (
+            <section key={g.id} id={g.id} className="scroll-mt-28" aria-labelledby={`${g.id}-titre`}>
+              <h2 id={`${g.id}-titre`} className="display text-[30px]">
+                {g.title}
+              </h2>
+              <div className="mt-4 divide-y divide-line rounded-[8px] border border-line bg-white">
+                {g.items.map(([q, a]) => (
+                  <details key={q} className="group px-5 py-4">
+                    <summary className="cursor-pointer list-none font-semibold marker:hidden">
+                      <span className="flex items-center justify-between gap-4">
+                        {q}
+                        <Plus className="size-5 shrink-0 text-or-ink transition-transform group-open:rotate-45" aria-hidden="true" />
+                      </span>
+                    </summary>
+                    <p className="mt-2 text-[15px] text-ink/80">{a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          ))}
+          <p className="text-[14px] text-muted">
+            Le détail figure dans nos{' '}
+            <Link to="/cgv" className="link">
+              conditions générales de location
+            </Link>
+            .
+          </p>
+        </div>
+      </div>
     </>
   )
 }

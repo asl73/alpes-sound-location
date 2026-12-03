@@ -9,7 +9,7 @@ import EventPageView from './pages/public/Events'
 import TownPageView from './pages/public/Town'
 import PackBuilderPage from './pages/public/PackBuilder'
 import Home from './pages/public/Home'
-import { CgvPage, ContactPage, MentionsPage, PrivacyPage, ServicesPage } from './pages/public/Info'
+import { CgvPage, ContactPage, FaqPage, MentionsPage, PrivacyPage, ServicesPage } from './pages/public/Info'
 import NotFound from './pages/public/NotFound'
 import QuotePage, { QuoteSentPage } from './pages/public/Quote'
 import { AuthProvider, CatalogProvider, QuoteProvider, ToastProvider, useCatalogState } from './lib/store'
@@ -116,6 +116,7 @@ const routes: RouteObject[] = [
           { path: 'devis', element: <QuotePage /> },
           { path: 'devis/envoye/:id', element: <QuoteSentPage /> },
           { path: 'contact', element: <ContactPage /> },
+          { path: 'questions-frequentes', element: <FaqPage /> },
           { path: 'cgv', element: <CgvPage /> },
           { path: 'mentions-legales', element: <MentionsPage /> },
           { path: 'confidentialite', element: <PrivacyPage /> },

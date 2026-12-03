@@ -7,6 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { loadEnv, type Plugin, type ResolvedConfig } from 'vite'
+import { faqGroups } from '../src/lib/faq'
 import { DEFAULT_SITE_URL, EVENT_PAGES, PAGES, TOWN_PAGES, absUrl, fullTitle, localBusinessJsonLd, packMeta, productMeta, zoneFor, type Meta } from '../src/lib/seo'
 import type { Pack, Product, Settings, Zone } from '../src/lib/types'
 
@@ -132,6 +133,10 @@ export function staticBody(route: string, meta: Meta, cat: CatalogData): string 
     main = `<h1>Le matériel</h1><p>${esc(meta.description)}</p><ul>${products.map(productItem).join('')}</ul>`
   } else if (product) {
     main = `<h1>${esc(product.name)}</h1><p>${esc(product.description || product.summary)}</p>${product.price_24h ? `<p>${euro(product.price_24h)} les 24 h${product.price_weekend ? ` · ${euro(product.price_weekend)} le week-end` : ''}</p>` : ''}`
+  } else if (route === '/questions-frequentes') {
+    main = `<h1>Questions fréquentes</h1>${faqGroups(cat.settings)
+      .map((g) => `<h2>${esc(g.title)}</h2>${g.items.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('')}`)
+      .join('')}`
   } else if (route === '/prestations') {
     main = `<h1>Livraison et installation</h1><p>${esc(meta.description)}</p>${zonesTable(cat)}`
   } else {

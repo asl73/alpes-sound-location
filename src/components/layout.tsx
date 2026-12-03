@@ -198,7 +198,7 @@ function Footer() {
         <div>
           <p className="text-[13px] font-semibold text-or-2">Le site</p>
           <ul className="mt-2 text-[15px]">
-            {[...NAV, QUOTE_LINK, { to: '/devis', label: 'Ma réservation' }, { to: '/espace-client', label: 'Mon espace client' }].map((n) => (
+            {[...NAV, QUOTE_LINK, { to: '/questions-frequentes', label: 'Questions fréquentes' }, { to: '/devis', label: 'Ma réservation' }, { to: '/espace-client', label: 'Mon espace client' }].map((n) => (
               <li key={n.to}>
                 <Link to={n.to} className="inline-block py-1.5 hover:text-white">
                   {n.label}
@@ -280,7 +280,7 @@ function QuoteBar() {
   if (count === 0 || ['/devis', '/espace-client', '/packs/sur-mesure'].some((p) => location.pathname.startsWith(p))) return null
   return (
     <>
-    <div className="h-20" aria-hidden="true" />
+    <div className="h-20 bg-nuit" aria-hidden="true" />
     <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-nuit-3 bg-nuit pt-3 text-creme md:pb-3">
       <div className="wrap flex items-center justify-between gap-3">
         <div className="min-w-0">
