@@ -50,7 +50,27 @@ export function StockNote({ available, total }: { available: number | null; tota
 
 // ------------------------------------------------------------------ Ajout au devis
 
-export function AddControl({ kind, id, name, max, disabled, disabledLabel }: { kind: 'product' | 'pack'; id: string; name: string; max: number; disabled?: boolean; disabledLabel?: string }) {
+export function AddControl({
+  kind,
+  id,
+  name,
+  max,
+  disabled,
+  disabledLabel,
+  quiet = false,
+  addedText,
+}: {
+  kind: 'product' | 'pack'
+  id: string
+  name: string
+  max: number
+  disabled?: boolean
+  disabledLabel?: string
+  /** Bouton en contour : pour une longue liste où le bouton principal est ailleurs. */
+  quiet?: boolean
+  /** Message après l'ajout (par défaut : « … ajouté à votre réservation »). */
+  addedText?: string
+}) {
   const { qtyOf, setQty, add } = useQuote()
   const toast = useToast()
   const qty = qtyOf(kind, id)
@@ -60,11 +80,11 @@ export function AddControl({ kind, id, name, max, disabled, disabledLabel }: { k
   return (
     <button
       type="button"
-      className="btn btn-primary btn-sm"
+      className={`btn btn-sm ${quiet ? 'btn-outline' : 'btn-primary'}`}
       aria-label={`Ajouter ${name} à ma réservation`}
       onClick={() => {
         add(kind, id)
-        toast(`${name} ajouté à votre réservation`)
+        toast(addedText ?? `${name} ajouté à votre réservation`)
       }}
     >
       <Plus className="size-4" /> Ajouter
@@ -132,7 +152,7 @@ export function ProductCard({ product }: { product: Product }) {
 }
 
 /** Article pris à ces dates : une issue plutôt qu'une impasse. */
-function UnavailableHelp({ phone }: { phone: string }) {
+export function UnavailableHelp({ phone }: { phone: string }) {
   return (
     <p className="relative z-10 flex flex-wrap items-center gap-x-3 text-[13px] text-muted">
       <span>Pris à ces dates :</span>
