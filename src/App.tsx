@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, createMemoryRouter, type RouteObject } from 'react-router'
 import { AccountLayout, AdminLayout, DemoBar, PublicLayout } from './components/layout'
 import { Emblem, Loading, Notice } from './components/ui'
@@ -46,9 +46,27 @@ const S = (C: ComponentType) => (
   </Suspense>
 )
 
+/** L'écran d'attente n'apparaît qu'au-delà d'un court délai : un chargement rapide ne fait plus clignoter la page. */
+function CatalogLoading() {
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setShow(true), 400)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div className="grid min-h-svh place-items-center bg-nuit text-creme" role="status">
+      <div className={`flex flex-col items-center gap-4 transition-opacity duration-300 ${show ? 'opacity-100' : 'opacity-0'}`}>
+        <Emblem tone="dark" className="size-16 animate-pulse motion-reduce:animate-none" />
+        <p className="text-[15px] text-creme/75">Chargement du catalogue…</p>
+      </div>
+    </div>
+  )
+}
+
 function CatalogGate() {
   const { catalog, error, reload } = useCatalogState()
-  if (error)
+  // Avec un catalogue déjà en mémoire, une erreur de mise à jour ne bloque pas la visite
+  if (error && !catalog)
     return (
       <div className="wrap max-w-lg py-24">
         <Notice tone="bad" title="Le site n’a pas pu se charger" action={<button type="button" className="btn btn-primary btn-sm" onClick={reload}>Réessayer</button>}>
@@ -56,15 +74,7 @@ function CatalogGate() {
         </Notice>
       </div>
     )
-  if (!catalog)
-    return (
-      <div className="grid min-h-svh place-items-center bg-nuit text-creme" role="status">
-        <div className="flex flex-col items-center gap-4">
-          <Emblem tone="dark" className="size-16 animate-pulse motion-reduce:animate-none" />
-          <p className="text-[15px] text-creme/75">Chargement du catalogue…</p>
-        </div>
-      </div>
-    )
+  if (!catalog) return <CatalogLoading />
   return (
     <AuthProvider>
       <QuoteProvider>

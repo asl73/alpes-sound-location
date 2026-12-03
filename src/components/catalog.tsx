@@ -261,6 +261,22 @@ export function DatesEditor({ stacked = false }: { stacked?: boolean }) {
 }
 
 /** Résumé des dates choisies, avec ouverture du sélecteur. Sert sur le catalogue et les fiches. */
+/** Pied de la fenêtre des dates : l'action attendue, inactive tant que les dates manquent (on ferme avec la croix ou Échap). */
+function DatesFooter({ ok, onDone }: { ok: boolean; onDone: () => void }) {
+  return (
+    <div className="mb-1">
+      <button type="button" className="btn btn-primary w-full" onClick={onDone} disabled={!ok} aria-describedby={ok ? undefined : 'dates-footer-help'}>
+        Voir les disponibilités
+      </button>
+      {!ok && (
+        <p id="dates-footer-help" className="mt-2 text-center text-[13px] text-muted">
+          Choisissez une date dans le calendrier.
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function DatesBar({ dark = false }: { dark?: boolean }) {
   const { state, end, datesError, availabilityLoading } = useQuote()
   const [open, setOpen] = useState(false)
@@ -271,7 +287,7 @@ export function DatesBar({ dark = false }: { dark?: boolean }) {
         <div className="flex min-w-0 items-center gap-3">
           <CalendarDays className={`size-5 shrink-0 ${dark ? 'text-or-2' : 'text-bordeaux'}`} strokeWidth={1.7} />
           <div className="min-w-0">
-            <p className={`text-[13px] ${dark ? 'text-creme/70' : 'text-muted'}`}>{FORMULAS[state.formula].label}</p>
+            <p className={`text-[13px] ${dark ? 'text-creme/70' : 'text-muted'}`}>Durée : {FORMULAS[state.formula].label.toLowerCase()}</p>
             <p className="font-semibold">
               {ok ? rangeLabel(state.start!, end!) : 'Indiquez vos dates pour voir les disponibilités'}
               {availabilityLoading && <span className="ml-2 text-[13px] font-normal opacity-70">vérification…</span>}
@@ -291,11 +307,7 @@ export function DatesBar({ dark = false }: { dark?: boolean }) {
         open={open}
         onClose={() => setOpen(false)}
         title="Vos dates de location"
-        footer={
-          <button type="button" className="btn btn-primary mb-1 w-full" onClick={() => setOpen(false)}>
-            {ok ? 'Voir les disponibilités' : 'Fermer'}
-          </button>
-        }
+        footer={<DatesFooter ok={!!ok} onDone={() => setOpen(false)} />}
       >
         <DatesEditor stacked />
       </Modal>
@@ -317,11 +329,7 @@ export function DatesButton({ className = 'btn btn-gold', children }: { classNam
         open={open}
         onClose={() => setOpen(false)}
         title="Vos dates de location"
-        footer={
-          <button type="button" className="btn btn-primary mb-1 w-full" onClick={() => setOpen(false)}>
-            {ok ? 'Voir les disponibilités' : 'Fermer'}
-          </button>
-        }
+        footer={<DatesFooter ok={!!ok} onDone={() => setOpen(false)} />}
       >
         <DatesEditor stacked />
       </Modal>

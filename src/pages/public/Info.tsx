@@ -5,9 +5,9 @@ import { PageHead } from '../../components/layout'
 import { useMeta } from '../../components/seo'
 import { CopyText, Field, Notice, Spinner } from '../../components/ui'
 import { api } from '../../lib/api'
-import { eur, phoneHref } from '../../lib/format'
+import { eur, phoneHref, rangeLabel } from '../../lib/format'
 import { PAGES } from '../../lib/seo'
-import { useAuth, useCatalog } from '../../lib/store'
+import { useAuth, useCatalog, useQuote } from '../../lib/store'
 
 // ------------------------------------------------------------------ Prestations
 
@@ -152,21 +152,28 @@ export function ServicesPage() {
 export function ContactPage() {
   const [params] = useSearchParams()
   const quote = params.has('devis')
+  const packSlug = params.get('pack')
   // Le formulaire repart à zéro quand on passe de « Contact » à « Devis sur mesure »
-  return <ContactForm key={quote ? 'devis' : 'contact'} quote={quote} />
+  return <ContactForm key={quote ? `devis-${packSlug ?? ''}` : 'contact'} quote={quote} packSlug={packSlug} />
 }
 
-function ContactForm({ quote }: { quote: boolean }) {
-  const { settings } = useCatalog()
+function ContactForm({ quote, packSlug }: { quote: boolean; packSlug?: string | null }) {
+  const { settings, packs } = useCatalog()
   const { user } = useAuth()
+  const { state: dates, end } = useQuote()
+  // Pack déjà réservé (lien depuis l'accueil) : on pré-remplit la demande avec le pack et les dates
+  const pack = packSlug ? packs.find((k) => k.slug === packSlug) : undefined
+  const prefill = pack
+    ? `Bonjour, le ${pack.name} est déjà réservé${dates.start && end ? ` ${rangeLabel(dates.start, end).toLowerCase()}` : ' à mes dates'}. Pouvez-vous me proposer une solution (autres dates ou matériel équivalent) ?\n\nNombre d’invités : \nLieu : `
+    : ''
   useMeta(PAGES['/contact'])
   const c = settings.company
   const [form, setForm] = useState({
     name: user?.full_name ?? '',
     email: user?.email ?? '',
     phone: user?.phone ?? '',
-    subject: quote ? 'Demande de devis sur mesure' : '',
-    body: '',
+    subject: pack ? `${pack.name} déjà réservé : autre solution` : quote ? 'Demande de devis sur mesure' : '',
+    body: prefill,
   })
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
   const [error, setError] = useState<string | null>(null)

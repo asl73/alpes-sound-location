@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } fr
 import { createPortal } from 'react-dom'
 import { EMBLEM, LOCKUP } from './logoPaths'
 import type { Tone } from '../lib/rules'
-import { addDays, isoWeekday, monthName, parseISO, toISO } from '../lib/format'
+import { addDays, dateLong, isoWeekday, monthName, parseISO, toISO } from '../lib/format'
 import { media, mediaSrcSet } from '../lib/media'
 
 // ------------------------------------------------------------------ Logo
@@ -463,7 +463,7 @@ export function Calendar({
               disabled={disabled}
               onClick={() => onPick(iso)}
               aria-pressed={selected}
-              aria-label={iso}
+              aria-label={`${dateLong(iso)}${mark === 'full' ? ', complet' : mark === 'partial' ? ', en partie réservé' : ''}`}
               className={`relative mx-auto grid h-10 w-full max-w-11 place-items-center rounded-[5px] text-[15px] tabular transition-colors ${
                 selected
                   ? 'bg-bordeaux font-semibold text-white'

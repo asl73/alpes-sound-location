@@ -1,4 +1,4 @@
-import { CircleUserRound, Menu, X, ShoppingBag, LayoutDashboard, CalendarDays, Package, Boxes, Truck, Users, Mail, Settings2, ArrowLeft, Inbox, LogOut, Images, FileText } from 'lucide-react'
+import { CircleUserRound, Menu, Phone, X, ShoppingBag, LayoutDashboard, CalendarDays, Package, Boxes, Truck, Users, Mail, Settings2, ArrowLeft, Inbox, LogOut, Images, FileText } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { api } from '../lib/api'
@@ -103,7 +103,9 @@ function Header() {
   useEffect(() => setOpen(false), [location.pathname])
 
   const account = user ? (user.is_admin ? '/admin' : '/espace-client') : '/connexion'
-  const accountLabel = user ? (user.is_admin ? 'Administration' : 'Mon espace') : 'Se connecter'
+  const accountLabel = user ? (user.is_admin ? 'Administration' : 'Mon espace client') : 'Se connecter'
+  const { settings } = useCatalog()
+  const phone = settings.company.phone
 
   return (
     <header className="sticky z-40 border-b border-line bg-white text-ink" style={{ top: 'env(safe-area-inset-top, 0px)' }}>
@@ -126,9 +128,13 @@ function Header() {
           </Link>
         </nav>
         <div className="flex shrink-0 items-center gap-1.5">
+          <a href={phoneHref(phone)} className="tabular hidden min-h-10 items-center gap-2 rounded-[5px] px-3 text-[15px] font-semibold whitespace-nowrap text-bordeaux hover:text-or-ink xl:flex">
+            <Phone className="size-[18px]" strokeWidth={1.8} />
+            {phone}
+          </a>
           <Link to={account} className="hidden min-h-10 items-center gap-2 rounded-[5px] px-3 text-[15px] font-medium text-muted hover:text-bordeaux sm:flex">
             <CircleUserRound className="size-5" strokeWidth={1.6} />
-            <span className="lg:max-xl:sr-only">{accountLabel}</span>
+            <span className="lg:max-2xl:sr-only">{accountLabel}</span>
           </Link>
           <Link to="/devis" className={`btn btn-sm relative min-h-10 px-3.5 ${count > 0 ? 'btn-primary' : 'btn-outline'}`} aria-label={`Ma réservation, ${plural(count, 'article', 'articles')}`}>
             <ShoppingBag className="size-[18px]" strokeWidth={1.8} />
@@ -150,12 +156,23 @@ function Header() {
               <X className="size-6" />
             </button>
           </div>
-          <nav className="wrap mt-6 flex flex-col" aria-label="Navigation principale">
-            {[{ to: '/', label: 'Accueil' }, ...NAV, QUOTE_LINK, { to: '/devis', label: 'Ma réservation' }, { to: account, label: accountLabel }].map((n) => (
-              <NavLink key={n.to + n.label} to={n.to} end={n.to === '/'} className={({ isActive }) => `display border-b border-nuit-3 py-4 text-[30px] ${isActive && n !== QUOTE_LINK ? 'text-or-2' : 'text-creme'}`}>
+          <nav className="wrap mt-4 flex flex-col" aria-label="Navigation principale">
+            {[...NAV, QUOTE_LINK].map((n) => (
+              <NavLink key={n.to + n.label} to={n.to} className={({ isActive }) => `display border-b border-nuit-3 py-3.5 text-[30px] ${isActive && n !== QUOTE_LINK ? 'text-or-2' : 'text-creme'}`}>
                 {n.label}
               </NavLink>
             ))}
+            <div className="mt-2 flex flex-wrap gap-x-6">
+              {[{ to: '/devis', label: count > 0 ? `Ma réservation (${count})` : 'Ma réservation' }, { to: account, label: accountLabel }].map((n) => (
+                <Link key={n.label} to={n.to} className="inline-flex min-h-12 items-center text-[17px] font-semibold text-creme/85 hover:text-white">
+                  {n.label}
+                </Link>
+              ))}
+            </div>
+            <a href={phoneHref(phone)} className="btn btn-gold tabular mt-6 self-start">
+              <Phone className="size-[18px]" strokeWidth={1.8} />
+              Appeler le {phone}
+            </a>
           </nav>
         </div>
       )}
@@ -180,10 +197,10 @@ function Footer() {
         </div>
         <div>
           <p className="text-[13px] font-semibold text-or-2">Le site</p>
-          <ul className="mt-3 space-y-2 text-[15px]">
-            {[...NAV, QUOTE_LINK, { to: '/devis', label: 'Réserver en ligne' }, { to: '/espace-client', label: 'Mon espace client' }].map((n) => (
+          <ul className="mt-2 text-[15px]">
+            {[...NAV, QUOTE_LINK, { to: '/devis', label: 'Ma réservation' }, { to: '/espace-client', label: 'Mon espace client' }].map((n) => (
               <li key={n.to}>
-                <Link to={n.to} className="hover:text-white">
+                <Link to={n.to} className="inline-block py-1.5 hover:text-white">
                   {n.label}
                 </Link>
               </li>
@@ -192,16 +209,16 @@ function Footer() {
         </div>
         <div>
           <p className="text-[13px] font-semibold text-or-2">Votre événement</p>
-          <ul className="mt-3 space-y-2 text-[15px]">
+          <ul className="mt-2 text-[15px]">
             {EVENT_PAGES.map((e) => (
               <li key={e.path}>
-                <Link to={e.path} className="hover:text-white">
+                <Link to={e.path} className="inline-block py-1.5 hover:text-white">
                   {e.label}
                 </Link>
               </li>
             ))}
             <li>
-              <Link to="/contact?devis=1" className="hover:text-white">
+              <Link to="/contact?devis=1" className="inline-block py-1.5 hover:text-white">
                 Fête de village, association
               </Link>
             </li>
@@ -209,9 +226,9 @@ function Footer() {
         </div>
         <div>
           <p className="text-[13px] font-semibold text-or-2">Contact</p>
-          <ul className="mt-3 space-y-2 text-[15px]">
+          <ul className="mt-2 text-[15px]">
             <li>
-              <a href={phoneHref(c.phone)} className="tabular hover:text-white">
+              <a href={phoneHref(c.phone)} className="tabular inline-block py-1.5 hover:text-white">
                 {c.phone}
               </a>
             </li>
@@ -228,7 +245,7 @@ function Footer() {
         <nav className="wrap flex flex-wrap items-center gap-x-4 gap-y-1 py-4 text-[14px]" aria-label="Zones de livraison">
           <span className="text-creme/70">Location de sono à</span>
           {TOWN_PAGES.map((t) => (
-            <Link key={t.path} to={t.path} className="text-creme/90 hover:text-white">
+            <Link key={t.path} to={t.path} className="inline-block py-1.5 text-creme/90 hover:text-white">
               {t.town}
             </Link>
           ))}
@@ -279,8 +296,11 @@ function QuoteBar() {
 export function PublicLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
+      <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-bordeaux focus:px-5 focus:py-3 focus:font-semibold focus:text-white">
+        Aller au contenu
+      </a>
       <Header />
-      <main id="contenu" className="flex-1">
+      <main id="contenu" tabIndex={-1} className="flex-1 focus:outline-none">
         <Outlet />
       </main>
       <Footer />

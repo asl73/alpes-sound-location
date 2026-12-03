@@ -14,13 +14,35 @@ interface CatalogCtx {
 
 const CatalogContext = createContext<CatalogCtx | null>(null)
 
+// Dernier catalogue reçu, gardé dans le navigateur : au retour d'un visiteur la page s'affiche aussitôt,
+// puis se met à jour quand le catalogue frais arrive (les disponibilités, elles, sont toujours vérifiées en direct).
+const CATALOG_CACHE = 'asl-catalogue-v1'
+
+function cachedCatalog(): Catalog | null {
+  if (__DEMO__ || typeof localStorage === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(CATALOG_CACHE)
+    return raw ? (JSON.parse(raw) as Catalog) : null
+  } catch {
+    return null
+  }
+}
+
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [catalog, setCatalog] = useState<Catalog | null>(cachedCatalog)
   const [error, setError] = useState<string | null>(null)
   const reload = useCallback(async () => {
     try {
-      setCatalog(await api.loadCatalog())
+      const fresh = await api.loadCatalog()
+      setCatalog(fresh)
       setError(null)
+      if (!__DEMO__) {
+        try {
+          localStorage.setItem(CATALOG_CACHE, JSON.stringify(fresh))
+        } catch {
+          // stockage plein ou refusé : on s'en passe
+        }
+      }
     } catch (e) {
       setError((e as Error).message)
     }
