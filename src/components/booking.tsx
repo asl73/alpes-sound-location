@@ -10,17 +10,20 @@ export function PaymentChoice({
   percent,
   full,
   onChange,
+  balanceWhen = 'le jour de la location',
 }: {
   total: number | null
   deposit: number | null
   percent: number
   full: boolean
   onChange: (full: boolean) => void
+  /** Quand se règle le solde, en clair : « au retrait, vendredi 11 décembre 2026 ». */
+  balanceWhen?: string
 }) {
   const balance = total !== null && deposit !== null ? round2(total - deposit) : null
   const options = [
-    { full: false, title: `Acompte de ${percent} %`, amount: deposit, hint: balance ? `puis ${eur(balance)} le jour de la location` : 'le solde le jour de la location' },
-    { full: true, title: 'Totalité', amount: total, hint: 'plus rien à régler le jour J' },
+    { full: false, title: `Acompte de ${percent} %`, amount: deposit, hint: balance ? `puis ${eur(balance)} ${balanceWhen}` : `le solde ${balanceWhen}` },
+    { full: true, title: 'Totalité', amount: total, hint: 'plus rien à régler ensuite' },
   ]
   return (
     <fieldset>

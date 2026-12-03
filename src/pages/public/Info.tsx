@@ -327,8 +327,9 @@ export function ContactPage() {
   const [params] = useSearchParams()
   const quote = params.has('devis')
   const packSlug = params.get('pack')
+  const fromCart = params.get('depuis') === 'reservation'
   // Le formulaire repart à zéro quand on passe de « Contact » à « Devis sur mesure »
-  return <ContactForm key={quote ? `devis-${packSlug ?? ''}` : 'contact'} quote={quote} packSlug={packSlug} />
+  return <ContactForm key={quote ? `devis-${packSlug ?? ''}-${fromCart}` : 'contact'} quote={quote} packSlug={packSlug} fromCart={fromCart} />
 }
 
 const QUOTE_META = {
@@ -360,13 +361,21 @@ type Errors = Partial<Record<'name' | 'email' | 'body' | 'date' | 'town', string
 
 const dateFr = (iso: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '')
 
-function ContactForm({ quote, packSlug }: { quote: boolean; packSlug?: string | null }) {
+function ContactForm({ quote, packSlug, fromCart = false }: { quote: boolean; packSlug?: string | null; fromCart?: boolean }) {
   const { settings, packs, zones } = useCatalog()
   const { user } = useAuth()
-  const { state: dates, end } = useQuote()
+  const { state: dates, end, quote: cart } = useQuote()
   // Pack déjà réservé (lien depuis l'accueil) : on pré-remplit la demande avec le pack et les dates
   const pack = packSlug ? packs.find((k) => k.slug === packSlug) : undefined
-  const prefill = pack
+  // Réservation préparée sur le site, envoyée en devis pour un paiement par virement ou chèque
+  const cartLines = cart.items.filter((it) => it.kind === 'product' || it.kind === 'pack').map((it) => `- ${it.quantity} × ${it.name}`)
+  const fromCartText =
+    fromCart && cartLines.length
+      ? `Réservation préparée sur le site${dates.start && end ? ` (${rangeLabel(dates.start, end).toLowerCase()})` : ''} :\n${cartLines.join('\n')}\n\nPaiement souhaité : virement ou chèque.`
+      : ''
+  const prefill = fromCartText
+    ? fromCartText
+    : pack
     ? `Le ${pack.name} est déjà réservé${dates.start && end ? ` ${rangeLabel(dates.start, end).toLowerCase()}` : ' à mes dates'}. Pouvez-vous me proposer une solution (autres dates ou matériel équivalent) ?`
     : ''
   useMeta(quote ? QUOTE_META : PAGES['/contact'])
@@ -388,9 +397,15 @@ function ContactForm({ quote, packSlug }: { quote: boolean; packSlug?: string | 
       date: dates.start ?? '',
       town: '',
       guests: '',
-      logistics: [],
+      logistics: fromCart
+        ? dates.delivery_mode === 'livraison_installation'
+          ? ['livraison', 'installation']
+          : dates.delivery_mode === 'livraison'
+            ? ['livraison']
+            : []
+        : [],
     }
-    if (pack) return blank
+    if (pack || fromCartText) return blank
     try {
       const saved = sessionStorage.getItem(draftKey)
       return saved ? { ...blank, ...(JSON.parse(saved) as Partial<ContactFields>) } : blank

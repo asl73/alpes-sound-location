@@ -191,7 +191,25 @@ export function MyBookingPage() {
 
       {paymentReturn === 'ok' && b.status === 'confirmee' && refunds.length === 0 && (
         <Notice tone="ok" title="Paiement reçu, merci !">
-          Votre réservation est confirmée. Un e-mail récapitulatif vous a été envoyé.
+          <p>Votre réservation est confirmée. Un e-mail récapitulatif vous a été envoyé.</p>
+          <p className="mt-2 font-semibold">Et maintenant ?</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>Nous vous appelons {settings.booking.response_delay} pour fixer l’heure {b.delivery_mode === 'retrait' ? 'du retrait' : 'de la livraison'}.</li>
+            {b.delivery_mode === 'retrait' && (
+              <li>
+                Retrait au {settings.company.address}, {settings.company.postal_code} {settings.company.city}.
+              </li>
+            )}
+            <li>
+              Prévoyez la caution{b.caution_amount ? ` de ${eur(b.caution_amount)}` : ''} : {settings.booking.caution_method}.
+            </li>
+            <li>
+              Une question ?{' '}
+              <a href={`tel:${settings.company.phone.replace(/\s/g, '')}`} className="font-semibold underline underline-offset-[3px]">
+                {settings.company.phone}
+              </a>
+            </li>
+          </ul>
         </Notice>
       )}
       {confirming && (
