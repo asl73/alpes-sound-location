@@ -945,14 +945,14 @@
     {
       "id": "a5300000-0000-4000-8000-000000000002",
       "name": "20 à 50 km",
-      "description": "Chambéry, Aix-les-Bains, Albertville, Grenoble, Le Bourget-du-Lac",
+      "description": "Chambéry, Aix-les-Bains, Albertville, Le Bourget-du-Lac",
       "price": 80,
       "sort": 2
     },
     {
       "id": "a5300000-0000-4000-8000-000000000003",
       "name": "50 à 80 km",
-      "description": "Annecy, Moûtiers, Voiron, Ugine",
+      "description": "Annecy, Moûtiers, Grenoble, Voiron, Ugine",
       "price": 130,
       "sort": 3
     },

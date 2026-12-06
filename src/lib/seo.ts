@@ -149,12 +149,12 @@ const town = (path: string, name: string, situation: string, dept: string): Town
 })
 
 export const TOWN_PAGES: TownPage[] = [
-  town('/location-sono-chambery', 'Chambéry', 'Chambéry, préfecture de la Savoie, est desservie depuis notre dépôt de La Chavanne, au sud-est de la ville.', 'Savoie'),
+  town('/location-sono-chambery', 'Chambéry', 'Chambéry et son agglomération sont desservies depuis notre dépôt de La Chavanne, au sud-est de la ville.', 'Savoie'),
   town('/location-sono-albertville', 'Albertville', 'Albertville, porte de la Tarentaise et du Beaufortain, est desservie depuis notre dépôt de La Chavanne.', 'Savoie'),
   town('/location-sono-aix-les-bains', 'Aix-les-Bains', 'Aix-les-Bains, au bord du lac du Bourget, est desservie depuis notre dépôt de La Chavanne.', 'Savoie'),
   town('/location-sono-montmelian', 'Montmélian', 'Montmélian est tout près de notre dépôt de La Chavanne : c’est la zone de livraison la plus proche.', 'Savoie'),
-  town('/location-sono-annecy', 'Annecy', 'Annecy, en Haute-Savoie, est desservie depuis La Chavanne, entre Chambéry et Albertville.', 'Haute-Savoie'),
-  town('/location-sono-grenoble', 'Grenoble', 'Grenoble et le Grésivaudan sont desservis depuis La Chavanne, par la vallée de l’Isère.', 'Isère'),
+  town('/location-sono-annecy', 'Annecy', 'Annecy, en Haute-Savoie, est desservie depuis notre dépôt de La Chavanne, situé entre Chambéry et Albertville.', 'Haute-Savoie'),
+  town('/location-sono-grenoble', 'Grenoble', 'Grenoble, en Isère, est desservie depuis La Chavanne par la vallée de l’Isère. Côté Grésivaudan, Pontcharra et Allevard sont plus proches de notre dépôt.', 'Isère'),
 ]
 
 /** Zone de livraison dont la liste de villes contient `name` (ou null). */

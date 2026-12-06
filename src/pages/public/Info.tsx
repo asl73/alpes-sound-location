@@ -8,6 +8,7 @@ import { api } from '../../lib/api'
 import { eur, phoneHref, rangeLabel } from '../../lib/format'
 import { PAGES, zoneFor } from '../../lib/seo'
 import { faqGroups } from '../../lib/faq'
+import { ZoneTowns } from '../../components/towns'
 import { EVENT_TYPES } from '../../lib/rules'
 import type { Zone } from '../../lib/types'
 import { useAuth, useCatalog, useQuote } from '../../lib/store'
@@ -177,7 +178,7 @@ export function ServicesPage() {
                   <tr key={z.id} className="border-t border-line align-top">
                     <th scope="row" className="px-4 py-3 font-normal">
                       <p className="font-semibold">{z.name}</p>
-                      <p className="text-[15px] text-muted">{z.description}</p>
+                      <ZoneTowns text={z.description} className="text-[15px] text-muted" />
                       {/* Sur téléphone, les prix passent sous la zone plutôt qu'en colonnes trop étroites */}
                       {z.price !== null && (
                         <p className="tabular mt-1.5 sm:hidden">

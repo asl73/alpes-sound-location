@@ -9,6 +9,7 @@ import { eur, phoneHref } from '../../lib/format'
 import { packStock } from '../../lib/rules'
 import { EVENT_PAGES, PAGES } from '../../lib/seo'
 import { GUESTS, capacityOf, packFor } from '../../lib/advice'
+import { ZoneTowns } from '../../components/towns'
 import { useCatalog, useQuote } from '../../lib/store'
 
 /** Une crête alpine qui se change en onde sonore : le motif du logo, à l'échelle de la page. */
@@ -381,7 +382,7 @@ export default function Home() {
                   <tr key={z.id} className="border-t border-line align-top">
                     <td className="px-4 py-3">
                       <p className="font-semibold">{z.name}</p>
-                      <p className="text-[13px] text-muted">{z.description}</p>
+                      <ZoneTowns text={z.description} className="text-[13px] text-muted" />
                     </td>
                     <td className="tabular px-4 py-3 text-right font-bold whitespace-nowrap">{eur(z.price)}</td>
                   </tr>

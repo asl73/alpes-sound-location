@@ -245,9 +245,9 @@ function Footer() {
         <nav className="wrap flex flex-wrap items-center gap-x-4 gap-y-1 py-4 text-[14px]" aria-label="Zones de livraison">
           <span className="text-creme/70">Location de sono à</span>
           {TOWN_PAGES.map((t) => (
-            <Link key={t.path} to={t.path} className="inline-block py-1.5 text-creme/90 hover:text-white">
+            <NavLink key={t.path} to={t.path} className="inline-block py-1.5 text-creme/90 hover:text-white aria-[current=page]:font-semibold aria-[current=page]:text-or-2">
               {t.town}
-            </Link>
+            </NavLink>
           ))}
         </nav>
       </div>

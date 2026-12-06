@@ -9,6 +9,7 @@ import path from 'node:path'
 import { loadEnv, type Plugin, type ResolvedConfig } from 'vite'
 import { faqGroups } from '../src/lib/faq'
 import { contentFor } from '../src/lib/events'
+import { townContent } from '../src/lib/towns'
 import { DEFAULT_SITE_URL, EVENT_PAGES, PAGES, TOWN_PAGES, absUrl, fullTitle, localBusinessJsonLd, packMeta, productMeta, zoneFor, type Meta } from '../src/lib/seo'
 import type { Pack, Product, Service, Settings, Zone } from '../src/lib/types'
 
@@ -137,9 +138,12 @@ export function staticBody(route: string, meta: Meta, cat: CatalogData): string 
       .map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`)
       .join('')}`
   } else if (town) {
-    const zone = zoneFor(cat.zones, town.town)
-    const delivery = zone ? (zone.price === null ? 'sur devis' : euro(zone.price)) : 'nous appeler'
-    main = `<h1>Location de sono et d’éclairage ${esc(town.at)}</h1><p>Sono, micros et jeux de lumière pour un mariage, un anniversaire ou une soirée d’entreprise ${esc(town.at)}. ${esc(town.situation)}</p><h2>Livraison ${esc(town.at)}</h2><p>Livraison et reprise du matériel ${esc(town.at)} : ${delivery}. Retrait gratuit à ${esc(c.city)}.</p><h2>Les packs à louer ${esc(town.at)}</h2><ul>${packs.map((k) => packItem(k)).join('')}</ul><p>Nous livrons aussi : ${TOWN_PAGES.filter((t) => t !== town).map((t) => link(t.path, t.town)).join(', ')}.</p>`
+    const tc = townContent(town, cat)
+    main = `<h1>Location de sono et d’éclairage ${esc(town.at)}</h1><p>${esc(town.situation)}</p><h2>Livraison ${esc(town.at)}</h2><p>${esc(tc.deliveryLine)}</p>${
+      tc.same.length ? `<p>Même tarif pour : ${esc(tc.same.join(', '))}.</p>` : ''
+    }<p>Retrait gratuit à ${esc(c.city)}, ${esc(c.address)}.</p><h2>Les packs livrés ${esc(town.at)}</h2><ul>${packs.map((k) => packItem(k)).join('')}</ul><h2>Questions fréquentes</h2>${tc.faq
+      .map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`)
+      .join('')}<p>Nous livrons aussi : ${TOWN_PAGES.filter((t) => t !== town).map((t) => link(t.path, t.town)).join(', ')}.</p>`
   } else if (route === '/packs') {
     main = `<h1>Les packs</h1><p>${esc(meta.description)}</p><ul>${packs.map((k) => packItem(k, 'h2')).join('')}</ul>`
   } else if (pack) {
@@ -207,13 +211,33 @@ export function seoPrerender(): Plugin {
           const event = EVENT_PAGES.find((e) => e.path === route)
           if (event) return contentFor(event, catalog).faq
           if (route === '/questions-frequentes') return faqGroups(catalog.settings).flatMap((g) => g.items)
+          const town = TOWN_PAGES.find((t) => t.path === route)
+          if (town) return townContent(town, catalog).faq
           return null
+        }
+        // Pages villes : un service rattaché à la ville, avec le prix de la livraison
+        const townService = (route: string) => {
+          const town = TOWN_PAGES.find((t) => t.path === route)
+          if (!town) return null
+          const zone = zoneFor(catalog.zones, town.town)
+          return {
+            '@context': 'https://schema.org',
+            '@type': 'Service',
+            name: `Location de sono et d’éclairage ${town.at}`,
+            provider: { '@id': `${site}/#entreprise` },
+            areaServed: { '@type': 'City', name: town.town },
+            ...(zone && zone.price !== null
+              ? { offers: { '@type': 'Offer', name: `Livraison et reprise ${town.at}`, price: zone.price, priceCurrency: 'EUR' } }
+              : {}),
+          }
         }
         const jsonLdFor = (route: string) => {
           const faq = faqFor(route)
+          const service = townService(route)
           const data = faq
             ? [
                 business,
+                ...(service ? [service] : []),
                 {
                   '@context': 'https://schema.org',
                   '@type': 'FAQPage',
