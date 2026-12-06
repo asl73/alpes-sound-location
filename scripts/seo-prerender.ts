@@ -8,14 +8,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { loadEnv, type Plugin, type ResolvedConfig } from 'vite'
 import { faqGroups } from '../src/lib/faq'
+import { contentFor } from '../src/lib/events'
 import { DEFAULT_SITE_URL, EVENT_PAGES, PAGES, TOWN_PAGES, absUrl, fullTitle, localBusinessJsonLd, packMeta, productMeta, zoneFor, type Meta } from '../src/lib/seo'
-import type { Pack, Product, Settings, Zone } from '../src/lib/types'
+import type { Pack, Product, Service, Settings, Zone } from '../src/lib/types'
 
 interface CatalogData {
   products: Product[]
   packs: Pack[]
   settings: Settings
   zones: Zone[]
+  services: Service[]
   source: string
 }
 
@@ -28,19 +30,27 @@ async function fetchCatalog(url: string, key: string): Promise<CatalogData> {
     if (!res.ok) throw new Error(`${query.split('?')[0]} : ${res.status}`)
     return res.json()
   }
-  const [products, packs, settings, zones] = await Promise.all([
+  const [products, packs, settings, zones, services] = await Promise.all([
     get('products?select=*&order=sort'),
     get('packs?select=*&order=sort'),
     get('settings?select=data&id=eq.1'),
     get('zones?select=*&order=sort').catch(() => []),
+    get('services?select=*&order=sort').catch(() => []),
   ])
   if (!Array.isArray(products) || !Array.isArray(packs) || !settings?.[0]?.data) throw new Error('réponse inattendue')
-  return { products, packs, settings: settings[0].data as Settings, zones: Array.isArray(zones) ? zones : [], source: 'Supabase' }
+  return {
+    products,
+    packs,
+    settings: settings[0].data as Settings,
+    zones: Array.isArray(zones) ? zones : [],
+    services: Array.isArray(services) ? services : [],
+    source: 'Supabase',
+  }
 }
 
 function seedCatalog(root: string): CatalogData {
   const seed = JSON.parse(fs.readFileSync(path.join(root, 'src/data/seed.json'), 'utf8'))
-  return { products: seed.products, packs: seed.packs, settings: seed.settings, zones: seed.zones ?? [], source: 'données de départ (src/data/seed.json)' }
+  return { products: seed.products, packs: seed.packs, settings: seed.settings, zones: seed.zones ?? [], services: seed.services ?? [], source: 'données de départ (src/data/seed.json)' }
 }
 
 const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -120,7 +130,12 @@ export function staticBody(route: string, meta: Meta, cat: CatalogData): string 
     main = `<h1>Le son et l’éclairage de votre événement</h1><p>${esc(meta.description)}</p><h2>Quel événement préparez-vous ?</h2><ul>${EVENT_PAGES.map((e) => `<li>${link(e.path, e.heading)} : ${esc(e.teaser)}</li>`).join('')}</ul><h2>Nos packs</h2><ul>${packs.map((k) => packItem(k)).join('')}</ul>${zonesTable(cat)}`
   } else if (event) {
     const shown = event.packs.map((s) => packs.find((k) => k.slug === s)).filter((k): k is Pack => !!k)
-    main = `<h1>${esc(event.heading)}</h1><p>${esc(event.meta.description)}</p><h2>Les packs conseillés</h2><ul>${shown.map((k) => packItem(k)).join('')}</ul>${zonesTable(cat)}`
+    const content = contentFor(event, cat)
+    main = `<h1>${esc(event.heading)}</h1><p>${esc(content.intro)}</p><h2>${esc(content.momentsTitle)}</h2>${content.moments
+      .map((m) => `<h3>${esc(m.title)}</h3><p>${esc(m.text)}</p>`)
+      .join('')}<h2>Les packs conseillés</h2><ul>${shown.map((k) => packItem(k)).join('')}</ul>${zonesTable(cat)}<h2>Questions fréquentes</h2>${content.faq
+      .map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`)
+      .join('')}`
   } else if (town) {
     const zone = zoneFor(cat.zones, town.town)
     const delivery = zone ? (zone.price === null ? 'sur devis' : euro(zone.price)) : 'nous appeler'
@@ -187,13 +202,33 @@ export function seoPrerender(): Plugin {
           config.logger.warn(`[seo] Catalogue Supabase indisponible (${(e as Error).message}) : en-têtes faits avec les ${catalog.source}.`)
         }
         const template = fs.readFileSync(indexFile, 'utf8')
-        const jsonLd = JSON.stringify(localBusinessJsonLd(catalog.settings, site)).replace(/</g, '\\u003c')
+        const business = localBusinessJsonLd(catalog.settings, site)
+        const faqFor = (route: string): Array<[string, string]> | null => {
+          const event = EVENT_PAGES.find((e) => e.path === route)
+          if (event) return contentFor(event, catalog).faq
+          if (route === '/questions-frequentes') return faqGroups(catalog.settings).flatMap((g) => g.items)
+          return null
+        }
+        const jsonLdFor = (route: string) => {
+          const faq = faqFor(route)
+          const data = faq
+            ? [
+                business,
+                {
+                  '@context': 'https://schema.org',
+                  '@type': 'FAQPage',
+                  mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+                },
+              ]
+            : business
+          return JSON.stringify(data).replace(/</g, '\\u003c')
+        }
         const routes = routesFor(catalog)
         for (const [route, meta] of routes) {
           const file = route === '/' ? indexFile : path.join(outDir, `${route.slice(1)}.html`)
           if (!file.startsWith(outDir + path.sep)) continue
           fs.mkdirSync(path.dirname(file), { recursive: true })
-          const html = withHead(template, meta, route, site, jsonLd)
+          const html = withHead(template, meta, route, site, jsonLdFor(route))
           fs.writeFileSync(file, meta.noindex ? html : html.replace('<div id="root"></div>', () => `<div id="root">${staticBody(route, meta, catalog)}</div>`))
         }
         fs.writeFileSync(path.join(outDir, 'sitemap.xml'), sitemap(routes, site))

@@ -49,8 +49,13 @@ export interface EventPage {
   kicker: string
   heading: string
   meta: Meta
-  /** Photo d'en-tête (une installation de Rémi). */
+  /**
+   * Photo de la page : une vraie installation de Rémi pour ce type d'événement.
+   * Pour la changer : déposer la photo dans public/photos/ et mettre son chemin ici, avec sa description.
+   */
   photo: string
+  /** Ce que montre la photo, pour les lecteurs d'écran. */
+  photoAlt: string
   /** Packs conseillés, dans l'ordre (slugs du catalogue). */
   packs: string[]
   /** Articles utiles pour ce type d'événement (slugs du catalogue). */
@@ -72,6 +77,7 @@ export const EVENT_PAGES: EventPage[] = [
       image: '/photos/terrasse-montagnes.jpg',
     },
     photo: '/photos/terrasse-montagnes.jpg',
+    photoAlt: 'Deux enceintes sur pieds installées en terrasse, face aux montagnes',
     packs: ['pack-mariage', 'pack-soiree'],
     products: ['paire-micros-sans-fil-jbl', 'enceinte-jbl-partybox-on-the-go', 'uplight-led', 'pied-effets-lyre-laser-strobes', 'machine-a-fumee-500w'],
   },
@@ -81,16 +87,17 @@ export const EVENT_PAGES: EventPage[] = [
     phrase: 'un anniversaire',
     teaser: 'À la maison, en salle ou en plein air : une sono simple à brancher et de quoi éclairer la piste.',
     kicker: 'Anniversaire',
-    heading: 'Sono et lumière pour un anniversaire',
+    heading: 'Sono et éclairage pour un anniversaire',
     meta: {
-      title: 'Location sono et lumière pour anniversaire en Savoie',
+      title: 'Location sono et éclairage pour anniversaire en Savoie',
       description:
         'Une sono simple à brancher, un micro et des jeux de lumière pour un anniversaire à la maison, en salle ou en plein air. Retrait ou livraison en Savoie.',
       image: '/photos/anniversaire-18-ans.jpg',
     },
     photo: '/photos/anniversaire-18-ans.jpg',
+    photoAlt: 'Une soirée des 18 ans équipée par Alpes & Sound Location',
     packs: ['pack-anniversaire', 'pack-soiree'],
-    products: ['table-de-mixage-2-voies', 'enceinte-jbl-partybox-on-the-go', 'micro-sans-fil', 'pied-4-par-led-effets-disco', 'pioneer-dj-xdj-rr'],
+    products: ['enceinte-jbl-partybox-on-the-go', 'pied-4-par-led-effets-disco', 'machine-a-fumee-500w'],
   },
   {
     path: '/soiree-entreprise',
@@ -98,7 +105,7 @@ export const EVENT_PAGES: EventPage[] = [
     phrase: 'une soirée d’entreprise',
     teaser: 'Réunions, séminaires, remises de prix : une voix claire pour les intervenants, puis la fête.',
     kicker: 'Entreprises',
-    heading: 'Sono et éclairage pour vos événements d’entreprise',
+    heading: 'Sono et éclairage pour vos séminaires et soirées d’entreprise',
     meta: {
       title: 'Sono pour séminaire et soirée d’entreprise en Savoie',
       description:
@@ -106,8 +113,9 @@ export const EVENT_PAGES: EventPage[] = [
       image: '/photos/sono-1600w-reception.jpg',
     },
     photo: '/photos/sono-1600w-reception.jpg',
+    photoAlt: 'Une de nos sonos installée pour une réception',
     packs: ['pack-entreprise-ceremonie', 'pack-soiree'],
-    products: ['paire-micros-sans-fil-jbl', 'paire-micros-sans-fil', 'enceinte-alto-ts410', 'uplight-led'],
+    products: ['paire-micros-sans-fil', 'uplight-led'],
   },
 ]
 
