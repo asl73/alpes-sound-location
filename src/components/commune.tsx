@@ -42,19 +42,37 @@ export function CommunePrice({ onZone, label = 'Votre commune' }: { onZone?: (zo
     }
   }, [text])
 
-  // Une commune est choisie quand le texte correspond exactement à une suggestion
+  // Une commune est choisie quand le texte correspond exactement à une suggestion : tapée en entier
+  // (« Chambéry ») ou choisie dans la liste (« Chambéry (73) »). Les deux désignent la même commune,
+  // donc passer de l'une à l'autre garde le prix affiché.
   useEffect(() => {
-    const picked = options.find((o) => communeLabel(o) === text) ?? options.find((o) => norm(o.nom) === norm(text) && options.filter((x) => norm(x.nom) === norm(text)).length === 1)
-    if (!picked || communeLabel(picked) === lastPicked.current) return
-    lastPicked.current = communeLabel(picked)
+    const picked =
+      options.find((o) => communeLabel(o) === text) ?? options.find((o) => norm(o.nom) === norm(text) && options.filter((x) => norm(x.nom) === norm(text)).length === 1)
+    if (!picked) {
+      // Le texte ne désigne plus une commune (on tape autre chose) : le prix précédent disparaît.
+      // Pendant qu'une nouvelle liste arrive, le texte d'une commune déjà choisie reste valable.
+      if (lastPicked.current && text !== lastPicked.current && norm(text) !== norm(lastPicked.current.replace(/\s*\(\w+\)\s*$/, ''))) {
+        lastPicked.current = ''
+        setState('idle')
+      }
+      return
+    }
+    const label = communeLabel(picked)
+    if (label === lastPicked.current) return
+    lastPicked.current = label
     setState('loading')
     deliveryFor(picked, zones, c)
       .then((r) => {
+        if (lastPicked.current !== label) return // une autre commune a été choisie entre-temps
         setQuote(r)
         setState('done')
         if (r.zone) onZone?.(r.zone, r)
       })
-      .catch(() => setState('error'))
+      .catch(() => {
+        if (lastPicked.current !== label) return
+        lastPicked.current = '' // pour pouvoir réessayer la même commune
+        setState('error')
+      })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, options])
 
@@ -69,10 +87,7 @@ export function CommunePrice({ onZone, label = 'Votre commune' }: { onZone?: (zo
         className="input mt-2 max-w-sm"
         list={`${id}-liste`}
         value={text}
-        onChange={(e) => {
-          setText(e.target.value)
-          if (state !== 'loading') setState('idle')
-        }}
+        onChange={(e) => setText(e.target.value)}
         placeholder="Montmélian, Chambéry, Annecy…"
         autoComplete="off"
         aria-describedby={`${id}-resultat`}
