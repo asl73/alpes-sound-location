@@ -7,8 +7,6 @@ export interface FaqGroup {
   items: Array<[string, string]>
 }
 
-const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
-
 /**
  * Les questions fréquentes, en un seul endroit : la page /questions-frequentes et son texte pour Google
  * (scripts/seo-prerender.ts) lisent cette liste. Les montants et délais viennent des réglages de l'administration.
@@ -23,8 +21,8 @@ export function faqGroups(settings: Settings): FaqGroup[] {
       title: 'Réservation et paiement',
       items: [
         ['Combien de temps à l’avance réserver ?', `Au moins ${b.min_notice_days} jours avant. Pour un mariage ou un week-end de juin, réservez plusieurs mois à l’avance.`],
-        ['Comment payer ?', `Par carte en ligne au moment de réserver : l’acompte de ${b.deposit_percent} % ou la totalité, au choix. Mairies, associations et entreprises : virement ou chèque possibles, demandez un devis.`],
-        ['Quand régler le solde ?', `Si vous avez payé l’acompte : ${lowerFirst(b.balance_note)}`],
+        ['Comment payer ?', `Par carte en ligne au moment de réserver : l’acompte de ${b.deposit_percent} % ou la totalité, au choix. Mairies, associations et entreprises : sur devis, par carte, virement ou chèque.`],
+        ['Quand régler le solde ?', 'Si vous avez payé l’acompte : par carte depuis votre espace client, quand vous le souhaitez, ou au plus tard le jour de la remise du matériel.'],
         ['Et si j’annule ?', `${b.cancellation_early} ${b.cancellation_late}`],
         ['Et pour une durée sur mesure ?', `Choisissez « Durée sur mesure » dans votre réservation : nous vous envoyons le prix ${b.response_delay}, puis vous réglez en ligne l’acompte ou la totalité.`],
         ...(discount > 0

@@ -395,7 +395,7 @@ export default function QuotePage() {
                     <li>
                       Caution de {eur(q.quote.caution)} par {b.caution_method}, à remettre {s.delivery_mode === 'retrait' ? 'au retrait' : 'à la livraison'}.
                     </li>
-                    {direct && <li>{b.balance_note}</li>}
+                    {direct && <li>Le solde se règle par carte depuis votre espace client, ou au plus tard le jour de la remise du matériel.</li>}
                   </ul>
                   <p className="mt-3 text-[14px] text-muted">
                     Mairie, association ou entreprise qui règle par virement ou chèque ?{' '}

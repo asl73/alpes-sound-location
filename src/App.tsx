@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
-import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, createMemoryRouter, type RouteObject } from 'react-router'
+import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, createMemoryRouter, useLocation, type RouteObject } from 'react-router'
 import { AccountLayout, AdminLayout, DemoBar, PublicLayout } from './components/layout'
 import { Emblem, Loading, Notice } from './components/ui'
 import { BookingDocumentPage, DemoPaymentPage, MyBookingPage, MyBookingsPage, ProfilePage } from './pages/account/Account'
@@ -9,7 +9,9 @@ import EventPageView from './pages/public/Events'
 import TownPageView from './pages/public/Town'
 import PackBuilderPage from './pages/public/PackBuilder'
 import Home from './pages/public/Home'
-import { CgvPage, ContactPage, FaqPage, MentionsPage, PrivacyPage, ServicesPage } from './pages/public/Info'
+import { CgvPage, ContactPage, FaqPage, LegalView, MentionsPage, PrivacyPage, ServicesPage } from './pages/public/Info'
+import { LEGAL_PAGES } from './lib/legal'
+import type { Settings } from './lib/types'
 import NotFound from './pages/public/NotFound'
 import QuotePage, { QuoteSentPage } from './pages/public/Quote'
 import { AuthProvider, CatalogProvider, QuoteProvider, ToastProvider, useCatalogState } from './lib/store'
@@ -63,8 +65,26 @@ function CatalogLoading() {
   )
 }
 
+/** Si le catalogue ne se charge pas, les pages légales restent lisibles, avec les réglages de départ. */
+function LegalFallback({ path, error }: { path: string; error: string }) {
+  const [settings, setSettings] = useState<Settings | null>(null)
+  useEffect(() => {
+    import('./data/seed.json').then((m) => setSettings(m.default.settings as unknown as Settings))
+  }, [])
+  return (
+    <>
+      <div className="wrap pt-6">
+        <Notice tone="warn">Le site n’a pas pu se charger entièrement ({error}). Voici la dernière version publiée de cette page.</Notice>
+      </div>
+      {settings ? <LegalView page={LEGAL_PAGES[path](settings)} settings={settings} /> : <Loading />}
+    </>
+  )
+}
+
 function CatalogGate() {
   const { catalog, error, reload } = useCatalogState()
+  const { pathname } = useLocation()
+  if (error && !catalog && LEGAL_PAGES[pathname]) return <LegalFallback path={pathname} error={error} />
   // Avec un catalogue déjà en mémoire, une erreur de mise à jour ne bloque pas la visite
   if (error && !catalog)
     return (

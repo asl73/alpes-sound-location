@@ -216,6 +216,9 @@ export interface Booking {
   client_note: string
   /** Note privée de l'admin (vide côté client : elle est rangée à part en base). */
   admin_note: string
+  /** Version des conditions de location acceptées à l'envoi (date de la version), et quand. */
+  terms_version?: string | null
+  terms_accepted_at?: string | null
   created_at: string
   updated_at: string
   items: BookingItem[]

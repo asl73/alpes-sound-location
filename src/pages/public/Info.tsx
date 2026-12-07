@@ -1,6 +1,6 @@
 import { Mail, MapPin, Phone, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { PageHead } from '../../components/layout'
 import { useMeta } from '../../components/seo'
 import { CopyText, Field, Notice, Photo, Spinner } from '../../components/ui'
@@ -8,6 +8,8 @@ import { api } from '../../lib/api'
 import { eur, phoneHref, rangeLabel } from '../../lib/format'
 import { PAGES } from '../../lib/seo'
 import { faqGroups } from '../../lib/faq'
+import { LEGAL_PAGES, LEGAL_UPDATED, type LegalBlock, type LegalPage } from '../../lib/legal'
+import type { Settings } from '../../lib/types'
 import { ZoneTowns } from '../../components/towns'
 import { CommunePrice } from '../../components/commune'
 import { EVENT_TYPES } from '../../lib/rules'
@@ -653,182 +655,121 @@ function ContactForm({ quote, packSlug, fromCart = false }: { quote: boolean; pa
 
 // ------------------------------------------------------------------ Pages légales
 
-function LegalShell({ path, title, updated, children }: { path: string; title: string; updated?: string; children: ReactNode }) {
-  useMeta(PAGES[path])
+const LEGAL_LINKS = [
+  { to: '/cgv', label: 'Conditions de location' },
+  { to: '/mentions-legales', label: 'Mentions légales' },
+  { to: '/confidentialite', label: 'Confidentialité' },
+]
+
+/** Une page légale : date, l'essentiel, sommaire, articles avec ancres, liens vers les autres pages. */
+export function LegalView({ page, settings }: { page: LegalPage; settings: Settings }) {
+  const c = settings.company
+  const { hash } = useLocation()
+  const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  // Lien direct vers un article (/cgv#annulation)
+  useEffect(() => {
+    const id = hash.slice(1)
+    if (id && page.sections.some((s) => s.id === id)) setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 0)
+  }, [hash, page])
+  const block = (bl: LegalBlock, i: number) =>
+    'p' in bl ? (
+      <p key={i}>{bl.p}</p>
+    ) : 'ul' in bl ? (
+      <ul key={i}>
+        {bl.ul.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+    ) : 'lines' in bl ? (
+      <p key={i}>
+        {bl.lines.map((l, j) => (
+          <span key={j} className="block">
+            {l}
+          </span>
+        ))}
+      </p>
+    ) : (
+      <p key={i}>
+        E-mail :{' '}
+        <a href={`mailto:${c.email}`} className="link font-normal break-all">
+          {c.email}
+        </a>{' '}
+        · Téléphone :{' '}
+        <a href={phoneHref(c.phone)} className="link tabular font-normal whitespace-nowrap">
+          {c.phone}
+        </a>
+      </p>
+    )
   return (
     <>
-      <PageHead kicker="Informations légales" title={title} />
-      <article className="wrap mt-10 max-w-[62ch] space-y-4 text-[16px] leading-relaxed text-ink/85 [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_ul]:space-y-1.5">
-        {children}
-        {updated && <p className="pt-6 text-[14px] text-muted">Dernière mise à jour : {updated}</p>}
+      <PageHead title={page.title} compact>
+        <p className="text-[15px]">Dernière mise à jour : {LEGAL_UPDATED}</p>
+      </PageHead>
+      <article className="wrap mt-10 max-w-[68ch] space-y-4 text-[16px] leading-relaxed text-ink/85 [&_h2]:mt-10 [&_h2]:scroll-mt-28 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_ul]:space-y-1.5">
+        {page.intro && <p>{page.intro}</p>}
+        {page.essentials && (
+          <section className="rounded-[8px] bg-creme p-5" aria-labelledby="essentiel">
+            <h2 id="essentiel" className="!mt-0 !text-lg">
+              L’essentiel
+            </h2>
+            <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
+              {page.essentials.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="font-semibold text-ink">{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+        {page.sections.length > 3 && (
+          <nav aria-label="Sommaire" className="border-y border-line py-4">
+            <p className="font-semibold text-ink">Sommaire</p>
+            <ol className="mt-2 grid gap-x-6 gap-y-1 text-[15px] sm:grid-cols-2">
+              {page.sections.map((s) => (
+                <li key={s.id} className="!ml-0 !list-none !pl-0">
+                  <a
+                    href={`#${s.id}`}
+                    className="hover:text-bordeaux hover:underline"
+                    onClick={(e) => {
+                      e.preventDefault()
+                      go(s.id)
+                    }}
+                  >
+                    {s.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
+        {page.sections.map((s) => (
+          <section key={s.id} className="space-y-4">
+            <h2 id={s.id}>{s.title}</h2>
+            {s.blocks.map(block)}
+          </section>
+        ))}
+        <nav aria-label="Autres informations légales" className="!mt-12 flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-5 text-[15px]">
+          {LEGAL_LINKS.filter((l) => l.to !== page.path).map((l) => (
+            <Link key={l.to} to={l.to} className="link font-normal">
+              {l.label}
+            </Link>
+          ))}
+          <Link to="/contact" className="link font-normal">
+            Nous contacter
+          </Link>
+        </nav>
       </article>
     </>
   )
 }
 
-export function CgvPage() {
-  const { settings } = useCatalog()
-  const c = settings.company
-  const b = settings.booking
-  return (
-    <LegalShell path="/cgv" title="Conditions de location" updated="novembre 2026">
-      <p>
-        Les présentes conditions s’appliquent à toute location de matériel de sonorisation et d’éclairage proposée par {c.name}, {c.owner}, {c.address},{' '}
-        {c.postal_code} {c.city} (SIRET {c.siret}), ci-après « le loueur ».
-      </p>
-      <h2>1. Réservation et devis</h2>
-      <p>
-        Le client compose sa réservation sur le site en indiquant les dates, le matériel et les prestations souhaitées. Les disponibilités affichées tiennent compte
-        des réservations en cours et des indisponibilités du loueur. Les prix affichés sont nets ({c.vat_note}). Pour une durée sur mesure, une livraison sur devis
-        ou un article loué sur demande, le loueur établit un devis, valable {b.quote_validity_days} jours. Les photos du site sont non contractuelles : seul le
-        matériel indiqué sur la réservation fait foi.
-      </p>
-      <h2>2. Paiement et confirmation</h2>
-      <p>
-        La réservation est confirmée dès le paiement, au choix du client, d’un acompte de {b.deposit_percent} % du montant total ou de la totalité, réglé en
-        ligne par carte bancaire sur une page de paiement sécurisée. Le matériel est réservé au client pendant le paiement ; tant que rien n’est réglé, la date
-        n’est pas garantie. Si le client a payé l’acompte : {lowerFirst(b.balance_note)}
-      </p>
-      <p>
-        Un paiement qui arrive alors que la réservation ne peut plus être confirmée (réservation annulée ou déjà réglée, ou délai de paiement dépassé et matériel
-        réservé entre-temps par un autre client) est remboursé intégralement, et le client en est informé par e-mail.
-      </p>
-      <h2>3. Caution</h2>
-      <p>
-        Une caution de {eur(b.caution_amount)} est demandée à la remise du matériel ({b.caution_method}). Certains articles et packs, signalés sur leur fiche, font
-        l’objet d’une caution plus élevée : c’est alors elle qui s’applique. La caution est rendue au retour du matériel, après vérification de son état.
-      </p>
-      <h2>4. Durée de location</h2>
-      <ul>
-        <li>Forfait 24 h : {b.day_label.toLowerCase()}.</li>
-        <li>Forfait week-end : {b.weekend_label.toLowerCase()}.</li>
-        <li>Toute autre durée fait l’objet d’un devis.</li>
-      </ul>
-      <p>Les horaires précis de retrait, de livraison et de retour sont convenus avec le client. Un retard de restitution non prévenu peut être facturé.</p>
-      <h2>5. Responsabilité du client</h2>
-      <p>
-        Le client est responsable du matériel pendant toute la durée de mise à disposition (vol, casse, détérioration). Il l’utilise dans des conditions normales,
-        à l’abri de la pluie et de l’humidité, sur une installation électrique conforme. Il s’assure que le lieu autorise l’usage de la machine à fumée et des
-        effets lumineux. Toute dégradation est facturée au prix de la réparation ou du remplacement, déduction faite de la caution.
-      </p>
-      <h2>6. Livraison, installation et présence technique</h2>
-      <p>
-        Les frais de livraison et de reprise dépendent de la distance et sont indiqués sur le devis. Le client garantit un accès praticable et une alimentation
-        électrique à proximité. L’installation comprend la mise en place, le réglage et le démontage du matériel loué.
-      </p>
-      <h2>7. Annulation</h2>
-      <ul>
-        <li>{b.cancellation_early}</li>
-        <li>{b.cancellation_late}</li>
-      </ul>
-      <p>Une réservation qui n’est pas encore payée peut être annulée sans frais depuis l’espace client.</p>
-      <h2>8. Réclamations et médiation</h2>
-      <p>
-        Pour toute réclamation, contactez-nous par e-mail ({c.email}) ou par téléphone ({c.phone}) : une solution amiable sera toujours recherchée en premier.
-        {c.mediator_name?.trim() ? (
-          <>
-            {' '}
-            À défaut d’accord, vous pouvez recourir gratuitement au médiateur de la consommation : {c.mediator_name}
-            {c.mediator_url?.trim() ? ` (${c.mediator_url.trim()})` : ''}.
-          </>
-        ) : null}
-      </p>
-      <h2>9. Droit applicable</h2>
-      <p>Les présentes conditions sont soumises au droit français.</p>
-    </LegalShell>
-  )
+function LegalRoute({ path }: { path: keyof typeof LEGAL_PAGES & string }) {
+  const settings = useCatalog().settings
+  useMeta(PAGES[path])
+  return <LegalView page={LEGAL_PAGES[path](settings)} settings={settings} />
 }
 
-export function MentionsPage() {
-  const { settings } = useCatalog()
-  const c = settings.company
-  return (
-    <LegalShell path="/mentions-legales" title="Mentions légales">
-      <h2>Éditeur du site</h2>
-      <p>
-        {c.name}, {c.owner}, {c.status}
-        <br />
-        {c.address}, {c.postal_code} {c.city}
-        <br />
-        SIRET : {c.siret}
-        <br />
-        Téléphone : {c.phone} · E-mail : {c.email}
-        <br />
-        {c.vat_note}
-      </p>
-      <p>Directeur de la publication : {c.owner}.</p>
-      <h2>Hébergement</h2>
-      <p>
-        Site hébergé par Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis, téléphone : +1 888 993 5273, cloudflare.com.
-      </p>
-      <p>
-        Comptes clients et réservations hébergés par Supabase Pte. Ltd., 65 Chulia Street #38-02/03, OCBC Centre, Singapour 049513, legal@supabase.io,
-        supabase.com, sur des serveurs situés dans l’Union européenne.
-      </p>
-      <h2>Propriété intellectuelle</h2>
-      <p>
-        Les textes, le logo et les photos d’installations du site appartiennent à {c.name} : toute reproduction sans autorisation est interdite. Les marques citées
-        et les visuels de produits fournis par les fabricants restent la propriété de leurs détenteurs respectifs.
-      </p>
-    </LegalShell>
-  )
-}
-
-export function PrivacyPage() {
-  const { settings } = useCatalog()
-  const c = settings.company
-  return (
-    <LegalShell path="/confidentialite" title="Confidentialité" updated="novembre 2026">
-      <p>{c.name} attache de l’importance à la protection de vos données personnelles. Cette page explique quelles données sont collectées, pourquoi, et comment exercer vos droits.</p>
-      <h2>Responsable du traitement</h2>
-      <p>
-        {c.owner}, {c.name} ({c.status}), {c.address}, {c.postal_code} {c.city}. Contact : {c.email}.
-      </p>
-      <h2>Données collectées</h2>
-      <ul>
-        <li>À la création de votre compte : nom, adresse e-mail, téléphone, mot de passe (enregistré chiffré).</li>
-        <li>Pour chaque réservation : dates, matériel, adresse de livraison, informations sur l’événement et votre message.</li>
-        <li>Par le formulaire de contact : nom, e-mail, téléphone facultatif et message.</li>
-      </ul>
-      <h2>Utilisation et bases légales</h2>
-      <ul>
-        <li>Gérer votre compte, vos réservations, la livraison et le paiement : exécution du contrat de location.</li>
-        <li>Établir et conserver les factures : obligation légale.</li>
-        <li>Répondre à vos messages et demandes de devis : mesures précontractuelles prises à votre demande.</li>
-        <li>Sécuriser le site et prévenir les abus : intérêt légitime.</li>
-      </ul>
-      <p>Vos données ne sont ni vendues ni cédées, et ne servent à aucune publicité.</p>
-      <h2>Paiement</h2>
-      <p>
-        Le paiement se fait sur la page de paiement sécurisée de Stripe. Vos données bancaires sont saisies chez Stripe et ne transitent jamais par notre site.
-      </p>
-      <h2>Destinataires et prestataires</h2>
-      <p>
-        Vos données sont traitées par {c.owner} et par nos prestataires techniques : Supabase (base de données et comptes, serveurs dans l’Union européenne), Stripe
-        (paiement), Resend (envoi des e-mails) et Cloudflare (hébergement du site). Certains sont établis hors de l’Union européenne : ces transferts sont encadrés
-        par des garanties prévues par le RGPD (clauses contractuelles types de la Commission européenne ou cadre de protection des données UE–États-Unis).
-      </p>
-      <p>
-        Pour calculer le prix de la livraison, le nom de commune que vous tapez est envoyé à l’API officielle des communes de l’État (geo.api.gouv.fr), qui
-        renvoie ses coordonnées. Aucune autre donnée n’est transmise.
-      </p>
-      <h2>Durée de conservation</h2>
-      <ul>
-        <li>Compte client : jusqu’à sa suppression, que vous pouvez demander à tout moment.</li>
-        <li>Réservations et factures : dix ans, durée imposée pour les pièces comptables.</li>
-        <li>Messages du formulaire de contact : le temps de vous répondre, puis trois ans au plus.</li>
-      </ul>
-      <h2>Cookies</h2>
-      <p>
-        Le site n’utilise ni publicité ni outil de mesure d’audience. Il enregistre seulement dans votre navigateur votre session de connexion et votre réservation en
-        cours, indispensables à son fonctionnement : aucun consentement n’est donc demandé.
-      </p>
-      <h2>Vos droits</h2>
-      <p>
-        Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, leur portabilité, la limitation de leur traitement ou vous y opposer, en
-        écrivant à {c.email}. Nous vous répondons dans un délai d’un mois. Si vous estimez que vos droits ne sont pas respectés, vous pouvez adresser une
-        réclamation à la CNIL (cnil.fr).
-      </p>
-    </LegalShell>
-  )
-}
+export const CgvPage = () => <LegalRoute path="/cgv" />
+export const MentionsPage = () => <LegalRoute path="/mentions-legales" />
+export const PrivacyPage = () => <LegalRoute path="/confidentialite" />

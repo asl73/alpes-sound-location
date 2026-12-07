@@ -10,6 +10,7 @@ import { loadEnv, type Plugin, type ResolvedConfig } from 'vite'
 import { faqGroups } from '../src/lib/faq'
 import { contentFor } from '../src/lib/events'
 import { townContent } from '../src/lib/towns'
+import { LEGAL_PAGES, legalHtml } from '../src/lib/legal'
 import { DEFAULT_SITE_URL, EVENT_PAGES, PAGES, TOWN_PAGES, absUrl, fullTitle, localBusinessJsonLd, packMeta, productMeta, zoneFor, type Meta } from '../src/lib/seo'
 import type { Pack, Product, Service, Settings, Zone } from '../src/lib/types'
 
@@ -158,10 +159,12 @@ export function staticBody(route: string, meta: Meta, cat: CatalogData): string 
       .join('')}`
   } else if (route === '/prestations') {
     main = `<h1>Livraison et installation</h1><p>${esc(meta.description)}</p>${zonesTable(cat)}`
+  } else if (LEGAL_PAGES[route]) {
+    main = legalHtml(LEGAL_PAGES[route](cat.settings), cat.settings, esc)
   } else {
     main = `<h1>${esc(meta.title)}</h1><p>${esc(meta.description)}</p>`
   }
-  const footer = `<p>${esc(c.name)} · ${esc(c.address)}, ${esc(c.postal_code)} ${esc(c.city)} · ${link(`tel:${c.phone.replace(/\s/g, '')}`, c.phone)} · ${esc(c.email)}</p><p>Location de sono à ${TOWN_PAGES.map((t) => link(t.path, t.town)).join(', ')}.</p>`
+  const footer = `<p>${esc(c.name)} · ${esc(c.address)}, ${esc(c.postal_code)} ${esc(c.city)} · ${link(`tel:${c.phone.replace(/\s/g, '')}`, c.phone)} · ${esc(c.email)}</p><p>Location de sono à ${TOWN_PAGES.map((t) => link(t.path, t.town)).join(', ')}.</p><p>${link('/cgv', 'Conditions de location')} · ${link('/mentions-legales', 'Mentions légales')} · ${link('/confidentialite', 'Confidentialité')}</p>`
   return `<div class="prerender"><nav>${nav}</nav><main>${main}</main><footer>${footer}</footer></div>`
 }
 

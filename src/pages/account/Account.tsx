@@ -625,7 +625,9 @@ export function BookingDocumentPage() {
         </dl>
 
         <p className="text-muted">
-          Conditions générales de vente : {window.location.host}/cgv. {isQuote ? 'La réservation est confirmée au paiement de l’acompte ou de la totalité.' : ''}
+          Conditions de location : {window.location.host}/cgv
+          {b.terms_accepted_at && b.terms_version ? <>, version du {dateLong(b.terms_version)}, acceptées le {dateLong(b.terms_accepted_at.slice(0, 10))}</> : null}.{' '}
+          {isQuote ? 'La réservation est confirmée au paiement de l’acompte ou de la totalité.' : ''}
         </p>
       </article>
     </div>

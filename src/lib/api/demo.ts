@@ -12,6 +12,7 @@ import type {
   Profile,
 } from '../types'
 import { compressImage, type Api } from './types'
+import { TERMS_VERSION } from '../legal'
 
 interface DemoUser extends Profile {
   password: string
@@ -85,6 +86,8 @@ function makeBooking(
     hold_until: null,
     client_note: '',
     admin_note: '',
+    terms_version: TERMS_VERSION,
+    terms_accepted_at: created,
     created_at: created,
     updated_at: created,
     items: q.items,
