@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { PaymentChoice } from '../../components/booking'
 import { AddControl, DatesEditor, PackContents } from '../../components/catalog'
+import { CommunePrice } from '../../components/commune'
 import { useTitle } from '../../components/layout'
 import { useMeta } from '../../components/seo'
 import { Field, Notice, ProductVisual, QtyStepper, Spinner, Toggle } from '../../components/ui'
@@ -759,6 +760,13 @@ function LogisticsStep({ showErrors, addressOk }: { showErrors: boolean; address
           </p>
         ) : (
           <div className="mt-6 space-y-5">
+            <div className="rounded-[6px] bg-creme p-4">
+              <CommunePrice
+                label="Où a lieu votre événement ?"
+                onZone={(z) => update({ zone_id: z.id })}
+              />
+              <p className="-mt-1 text-[13px] text-muted">La distance ci-dessous se choisit alors toute seule.</p>
+            </div>
             <div>
               <p className="label" id="q-zones-titre">
                 Distance depuis {settings.company.city}

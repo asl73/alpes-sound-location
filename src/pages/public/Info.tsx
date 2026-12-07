@@ -6,85 +6,16 @@ import { useMeta } from '../../components/seo'
 import { CopyText, Field, Notice, Photo, Spinner } from '../../components/ui'
 import { api } from '../../lib/api'
 import { eur, phoneHref, rangeLabel } from '../../lib/format'
-import { PAGES, zoneFor } from '../../lib/seo'
+import { PAGES } from '../../lib/seo'
 import { faqGroups } from '../../lib/faq'
 import { ZoneTowns } from '../../components/towns'
+import { CommunePrice } from '../../components/commune'
 import { EVENT_TYPES } from '../../lib/rules'
-import type { Zone } from '../../lib/types'
 import { useAuth, useCatalog, useQuote } from '../../lib/store'
 
 // ------------------------------------------------------------------ Prestations
 
 const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
-
-/** « Votre commune » → le tarif de sa zone, avec et sans installation. */
-function TownPrice({ zones, install }: { zones: Zone[]; install: number | null }) {
-  const { settings } = useCatalog()
-  const [town, setTown] = useState('')
-  const towns = zones.flatMap((z) => z.description.split(/,\s*/).map((t) => t.trim())).filter(Boolean)
-  const query = town.trim()
-  const zone = query.length >= 3 ? zoneFor(zones, query) : null
-  // Nom tel qu'il est écrit dans nos zones (« chambery » → « Chambéry »)
-  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  const name = towns.find((t) => norm(t) === norm(query)) ?? query
-  const phone = settings.company.phone
-  return (
-    <div className="rounded-[8px] bg-creme p-5">
-      <label htmlFor="commune" className="block font-bold">
-        Votre commune
-      </label>
-      <input
-        id="commune"
-        className="input mt-2 max-w-sm"
-        list="communes"
-        value={town}
-        onChange={(e) => setTown(e.target.value)}
-        placeholder="Montmélian, Chambéry, Annecy…"
-        autoComplete="address-level2"
-      />
-      <datalist id="communes">
-        {towns.map((t) => (
-          <option key={t} value={t} />
-        ))}
-      </datalist>
-      <div className="mt-3 min-h-[3rem] text-[15px]" aria-live="polite">
-        {query.length < 3 ? null : zone ? (
-          zone.price === null ? (
-            <p>
-              <span className="font-semibold">{name}</span> : livraison sur devis ({lowerFirst(zone.name)}).{' '}
-              <Link to="/contact?devis=1" className="link">
-                Demander un prix
-              </Link>
-              , réponse {settings.booking.response_delay}.
-            </p>
-          ) : (
-            <p className="tabular">
-              <span className="font-semibold">{name}</span> : livraison et reprise <span className="font-bold">{eur(zone.price)}</span>
-              {install !== null && (
-                <>
-                  , avec installation et démontage <span className="font-bold">{eur(zone.price + install)}</span>
-                </>
-              )}
-              .
-            </p>
-          )
-        ) : (
-          <p>
-            Cette commune n’est pas dans notre liste.{' '}
-            <Link to="/contact?devis=1" className="link">
-              Demandez-nous le prix
-            </Link>{' '}
-            ou appelez le{' '}
-            <a href={phoneHref(phone)} className="link whitespace-nowrap">
-              {phone}
-            </a>
-            .
-          </p>
-        )}
-      </div>
-    </div>
-  )
-}
 
 export function ServicesPage() {
   const { zones, services, settings, products, packs } = useCatalog()
@@ -157,7 +88,9 @@ export function ServicesPage() {
           </h2>
           <p className="mt-2 text-muted">Selon la distance par la route depuis {c.city}.</p>
           <div className="mt-5">
-            <TownPrice zones={zones} install={installPrice} />
+            <div className="rounded-[8px] bg-creme p-5">
+              <CommunePrice />
+            </div>
           </div>
           <div className="panel mt-5 overflow-hidden">
             <table className="w-full text-left text-[15px]">
@@ -874,6 +807,10 @@ export function PrivacyPage() {
         Vos données sont traitées par {c.owner} et par nos prestataires techniques : Supabase (base de données et comptes, serveurs dans l’Union européenne), Stripe
         (paiement), Resend (envoi des e-mails) et Cloudflare (hébergement du site). Certains sont établis hors de l’Union européenne : ces transferts sont encadrés
         par des garanties prévues par le RGPD (clauses contractuelles types de la Commission européenne ou cadre de protection des données UE–États-Unis).
+      </p>
+      <p>
+        Pour calculer le prix de la livraison, le nom de commune que vous tapez est envoyé à l’API officielle des communes de l’État (geo.api.gouv.fr), qui
+        renvoie ses coordonnées. Aucune autre donnée n’est transmise.
       </p>
       <h2>Durée de conservation</h2>
       <ul>
