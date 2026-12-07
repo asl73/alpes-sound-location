@@ -160,7 +160,7 @@ const EVENT_PACKS: Record<string, { title: string; pack: string; alt?: string; a
   Entreprises: { title: 'Une soirée d’entreprise ou une cérémonie', pack: 'pack-entreprise-ceremonie', advice: 'Nos conseils pour un événement d’entreprise' },
 }
 
-const HERO_PHOTO = '/photos/scene-fresque-large.jpg'
+const HERO_PHOTO = '/photos/salle-blanche-poutres.jpg'
 
 export default function Home() {
   const { packs, zones, settings, services: allServices } = useCatalog()
@@ -222,7 +222,7 @@ export default function Home() {
             <figure className="relative aspect-[16/10] overflow-hidden sm:aspect-[4/3] rounded-[14px] shadow-[0_24px_50px_-20px_rgb(0_0_0/0.55)]">
               <Photo
                 src={HERO_PHOTO}
-                alt="Une de nos installations : deux enceintes, un caisson et des jeux de lumière allumés sur une scène, devant une fresque alpine"
+                alt="Une de nos installations dans une salle aux murs blancs et poutres apparentes : deux enceintes sur pied, un caisson de basses, une table de mixage et deux barres de projecteurs LED"
                 sizes="(min-width: 1024px) 520px, 100vw"
                 eager
               />
