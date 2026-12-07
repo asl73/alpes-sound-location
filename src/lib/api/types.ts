@@ -59,6 +59,8 @@ export interface Api {
   cancelBooking(id: string): Promise<void>
   /** Ouvre la page de paiement : l'acompte, ou la totalité si full. */
   payDeposit(id: string, full?: boolean): Promise<{ url: string }>
+  /** Solde d'une réservation confirmée, par carte. */
+  payBalance(id: string): Promise<{ url: string }>
 
   // Administration
   admin: {
@@ -90,6 +92,7 @@ export interface Api {
   demo?: {
     loginAs(role: 'client' | 'admin'): Promise<void>
     completePayment(id: string, full?: boolean): Promise<void>
+    completeBalance(id: string): Promise<void>
     reset(): Promise<void>
   }
 }

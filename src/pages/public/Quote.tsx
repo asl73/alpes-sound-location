@@ -232,7 +232,7 @@ export default function QuotePage() {
     <div className="pb-32 lg:pb-0">
       <div className="bg-nuit text-creme">
         <div className="wrap pt-8 pb-6">
-          <h1 className="display text-[42px] md:text-[56px]">Ma réservation</h1>
+          <h1 className="display text-[42px] md:text-[56px]">Ma sélection</h1>
           {/* Sur téléphone, un repère simple plutôt que cinq pastilles qui débordent */}
           <div className="mt-4 sm:hidden">
             <p className="text-[15px] font-semibold">

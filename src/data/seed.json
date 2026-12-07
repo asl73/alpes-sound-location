@@ -26,7 +26,7 @@
       "day_label": "24 heures, du retrait au retour",
       "weekend_label": "Du vendredi après-midi au lundi matin",
       "response_delay": "sous 24 h",
-      "balance_note": "Le solde est à régler au plus tard le jour de l'installation ou du retrait.",
+      "balance_note": "Le solde se règle en ligne depuis votre espace client, ou au plus tard le jour de l'installation ou du retrait.",
       "cancellation_early": "Annulation plus de 7 jours avant l'événement : l'acompte est conservé ; si vous aviez réglé la totalité, le reste vous est remboursé.",
       "cancellation_late": "Annulation moins de 7 jours avant l'événement : la totalité de la prestation est due.",
       "custom_discount_percent": 10,

@@ -332,7 +332,7 @@ function PackSummary({ onContinue, size, withContinue = true }: { onContinue: ()
         <p className="mt-1 text-[13px] text-muted">Hors livraison et installation, à choisir à l’étape suivante.</p>
         {withContinue && (
           <button type="button" className="btn btn-primary mt-4 w-full" disabled={items.length === 0} onClick={onContinue}>
-            Continuer ma réservation <ArrowRight className="size-4" />
+            Continuer ma sélection <ArrowRight className="size-4" />
           </button>
         )}
         {items.length > 0 && (

@@ -48,7 +48,7 @@ export default function TownPageView() {
   const deliverHere = () => {
     if (!zone) return
     q.update({ delivery_mode: 'livraison', zone_id: zone.id })
-    toast(`Livraison ${page.at} ajoutée à votre réservation`)
+    toast(`Livraison ${page.at} ajoutée à votre sélection`)
   }
 
   return (

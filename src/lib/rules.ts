@@ -1,7 +1,7 @@
 // Règles métier partagées par le site et le mode démo.
 // Elles reproduisent celles de la base de données (supabase/migrations) :
 // si vous modifiez l'une, modifiez l'autre.
-import { addDays, diffDays, isoWeekday, round2 } from './format'
+import { addDays, dateLong, diffDays, isoWeekday, round2 } from './format'
 import type {
   Block,
   Booking,
@@ -55,6 +55,18 @@ export const STATUS: Record<BookingStatus, { client: string; admin: string; tone
 /** La réservation a été payée en totalité dès la réservation. */
 export function isPaidInFull(b: Pick<Booking, 'total' | 'deposit_paid_amount'>): boolean {
   return b.total !== null && b.deposit_paid_amount !== null && b.deposit_paid_amount >= b.total
+}
+
+/** Reste à payer d'une réservation confirmée (0 si tout est réglé, null si le total n'est pas fixé). */
+export function balanceDue(b: Pick<Booking, 'total' | 'deposit_paid_amount' | 'balance_paid_at'>): number | null {
+  if (b.total === null) return null
+  if (b.balance_paid_at || isPaidInFull(b)) return 0
+  return Math.max(round2(b.total - (b.deposit_paid_amount ?? 0)), 0)
+}
+
+/** Le jour de la remise du matériel, en clair : « au retrait, vendredi 25 décembre 2026 ». */
+export function handoverLabel(mode: DeliveryMode, start: string): string {
+  return `${mode === 'retrait' ? 'au retrait' : 'à la livraison'}, ${dateLong(start)}`
 }
 
 /**

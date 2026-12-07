@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, Copy, Disc3, Cable, Lightbulb, Mic, Minus, Plus, Speaker, X, Package, LoaderCircle } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Copy, Disc3, Cable, Eye, EyeOff, Lightbulb, Mic, Minus, Plus, Speaker, X, Package, LoaderCircle } from 'lucide-react'
 import { isValidElement, cloneElement, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { EMBLEM, LOCKUP } from './logoPaths'
@@ -218,6 +218,38 @@ export function Notice({ tone = 'info', title, children, action }: { tone?: Tone
       {title && <p className="font-semibold">{title}</p>}
       {children && <div className={title ? 'mt-0.5 opacity-90' : ''}>{children}</div>}
       {action && <div className="mt-2">{action}</div>}
+    </div>
+  )
+}
+
+/** Champ mot de passe avec un bouton pour l'afficher (pratique au pouce, sur mobile). Reçoit l'aide et l'erreur de Field. */
+export function PasswordInput({
+  id,
+  value,
+  onChange,
+  autoComplete,
+  ...aria
+}: {
+  id: string
+  value: string
+  onChange: (v: string) => void
+  autoComplete: 'current-password' | 'new-password'
+  'aria-describedby'?: string
+  'aria-invalid'?: boolean
+}) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="relative">
+      <input id={id} className="input pr-12" type={shown ? 'text' : 'password'} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} {...aria} />
+      <button
+        type="button"
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-[6px] text-muted hover:text-ink"
+        aria-pressed={shown}
+        aria-label="Afficher le mot de passe"
+        onClick={() => setShown((v) => !v)}
+      >
+        {shown ? <EyeOff className="size-[18px]" aria-hidden="true" /> : <Eye className="size-[18px]" aria-hidden="true" />}
+      </button>
     </div>
   )
 }

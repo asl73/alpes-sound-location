@@ -321,7 +321,7 @@ export default function Home() {
           {[
             ['Choisissez dates et matériel', 'Les disponibilités s’affichent en direct. Ajoutez la livraison et l’installation si besoin.'],
             ['Payez en ligne', `L’acompte de ${deposit} % ou la totalité, par carte : la réservation est confirmée aussitôt.`],
-            ['Profitez de la fête', 'Retrait ou livraison avec installation. Le solde éventuel se règle le jour J.'],
+            ['Profitez de la fête', 'Retrait ou livraison avec installation. Le solde éventuel se règle en ligne ou le jour J.'],
           ].map(([t, d], i) => (
             <li key={t} className="bg-white p-5 md:p-6">
               <span className="display text-[44px] text-or-ink">{i + 1}</span>

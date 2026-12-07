@@ -100,6 +100,22 @@ async function notify(type: string, id: string) {
   }
 }
 
+/** Ouvre une page de paiement Stripe (acompte, totalité ou solde) et renvoie son adresse. */
+async function checkout(body: { booking_id: string; full?: boolean; balance?: boolean }): Promise<{ url: string }> {
+  const { data, error } = await sb().functions.invoke('create-deposit-checkout', { body })
+  if (error) {
+    let msg = 'Le paiement n’a pas pu démarrer. Réessayez dans un instant.'
+    try {
+      const res = await (error as { context?: Response }).context?.json()
+      if (res?.error) msg = res.error
+    } catch {
+      /* réponse illisible : message générique */
+    }
+    throw new Error(msg)
+  }
+  return data as { url: string }
+}
+
 export const supabaseApi: Api = {
   mode: 'live',
 
@@ -228,18 +244,11 @@ export const supabaseApi: Api = {
   },
 
   async payDeposit(id, full = false) {
-    const { data, error } = await sb().functions.invoke('create-deposit-checkout', { body: { booking_id: id, full } })
-    if (error) {
-      let msg = 'Le paiement n’a pas pu démarrer. Réessayez dans un instant.'
-      try {
-        const body = await (error as { context?: Response }).context?.json()
-        if (body?.error) msg = body.error
-      } catch {
-        /* réponse illisible : message générique */
-      }
-      throw new Error(msg)
-    }
-    return data as { url: string }
+    return checkout({ booking_id: id, full })
+  },
+
+  async payBalance(id) {
+    return checkout({ booking_id: id, balance: true })
   },
 
   admin: {

@@ -70,6 +70,7 @@ const REFUND_REASONS: Record<string, string> = {
   annulee: 'cette réservation avait été annulée',
   indisponible: 'le délai de paiement était dépassé et le matériel a été réservé entre-temps',
   date_passee: 'la date de début de la location était passée',
+  solde_deja_regle: 'le solde de cette réservation avait déjà été réglé',
 }
 const clientLink = (b: BookingRow) => `${SITE_URL}/espace-client/reservations/${b.id}`
 const adminLink = (b: BookingRow) => `${SITE_URL}/admin/reservations/${b.id}`
@@ -175,6 +176,35 @@ ${button(clientLink(b), 'Voir ma réservation')}`,
 <p>${esc([b.event_type, b.guests ? `${b.guests} invités` : '', b.venue].filter(Boolean).join(', '))}${b.address ? `<br>Livraison : ${esc(b.address)}` : ''}</p>
 ${b.message ? `<p style="background:#f5eae0;padding:12px;border-radius:6px">${esc(b.message)}</p>` : ''}
 ${recap(b, s)}
+${button(adminLink(b), 'Voir la réservation')}`,
+    ),
+  }),
+
+  balanceClient: (b: BookingRow, s: Settings, amount: number): Mail => {
+    const caution = b.caution_amount ?? s.booking.caution_amount
+    return {
+      to: b.client_email,
+      replyTo: s.company.email,
+      subject: `Réservation ${b.reference} entièrement réglée`,
+      html: layout(
+        s,
+        'Solde reçu',
+        `<p>Bonjour ${firstName(b)},</p>
+<p>Nous avons bien reçu le solde de <strong>${eur(amount)}</strong> : votre réservation ${esc(b.reference)} (${esc(range(b.start_date, b.end_date))}) est entièrement réglée.</p>
+<p>Le jour J, il ne reste que la caution : ${eur(caution)} par ${esc(s.booking.caution_method)}.</p>
+${button(clientLink(b), 'Voir ma réservation')}`,
+      ),
+    }
+  },
+
+  balanceAdmin: (b: BookingRow, s: Settings, to: string, amount: number): Mail => ({
+    to,
+    replyTo: b.client_email,
+    subject: `Solde réglé en ligne : ${b.reference}, ${b.client_name}`,
+    html: layout(
+      s,
+      'Solde reçu',
+      `<p><strong>${esc(b.client_name)}</strong> a réglé le solde en ligne, <strong>${eur(amount)}</strong> : la réservation ${esc(b.reference)} (${esc(range(b.start_date, b.end_date))}) est entièrement payée. Rien à encaisser le jour J, sauf la caution.</p>
 ${button(adminLink(b), 'Voir la réservation')}`,
     ),
   }),

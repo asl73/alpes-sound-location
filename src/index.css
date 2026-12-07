@@ -127,7 +127,7 @@ dd {
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-70;
   }
   .btn-sm {
     @apply min-h-9 px-3 text-sm;
@@ -158,7 +158,7 @@ dd {
     @apply mt-1.5 text-[13px] leading-snug text-muted;
   }
   .input {
-    @apply min-h-11 w-full rounded-[5px] border border-[#9a8780] bg-white px-3 text-[16px] text-ink transition-colors placeholder:text-muted hover:border-muted focus:border-bordeaux focus:ring-2 focus:ring-bordeaux/35 focus:outline-none disabled:bg-paper aria-invalid:border-bad aria-invalid:ring-1 aria-invalid:ring-bad/40;
+    @apply min-h-11 w-full scroll-mt-28 rounded-[5px] border border-[#9a8780] bg-white px-3 text-[16px] text-ink transition-colors placeholder:text-muted hover:border-muted focus:border-bordeaux focus:ring-2 focus:ring-bordeaux/35 focus:outline-none disabled:bg-paper aria-invalid:border-bad aria-invalid:ring-1 aria-invalid:ring-bad/40;
   }
   textarea.input {
     @apply py-2.5 leading-normal;
@@ -296,4 +296,21 @@ dd {
 }
 .prerender td {
   padding: 4px 16px 4px 0;
+}
+
+/* Devis ou récapitulatif imprimé depuis l'espace client : seule la feuille s'imprime */
+@media print {
+  body:has(#document) * {
+    visibility: hidden;
+  }
+  body:has(#document) #document,
+  body:has(#document) #document * {
+    visibility: visible;
+  }
+  body:has(#document) #document {
+    position: absolute;
+    inset: 0 0 auto;
+    border: 0;
+    box-shadow: none;
+  }
 }

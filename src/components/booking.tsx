@@ -1,9 +1,9 @@
 import { Check } from 'lucide-react'
 import { eur, round2 } from '../lib/format'
-import { isDirect, isPaidInFull } from '../lib/rules'
+import { balanceDue, isDirect } from '../lib/rules'
 import type { Booking, BookingItem } from '../lib/types'
 
-/** Choix du client : payer l'acompte (le solde le jour J) ou la totalité tout de suite. */
+/** Choix du client : payer l'acompte (le solde plus tard) ou la totalité tout de suite. */
 export function PaymentChoice({
   total,
   deposit,
@@ -106,7 +106,7 @@ export function Timeline({ booking, expired }: { booking: Booking; expired: bool
   if (s === 'refusee' || s === 'annulee') return null
   const paid = ['confirmee', 'terminee'].includes(s)
   const done = s === 'terminee'
-  const paidLabel = paid ? (isPaidInFull(booking) ? 'Location réglée' : 'Acompte réglé') : 'Paiement'
+  const paidLabel = paid ? (balanceDue(booking) === 0 ? 'Location réglée' : 'Acompte réglé') : 'Paiement'
   const steps = isDirect(booking)
     ? [
         { key: 'booked', label: 'Réservation', ok: true },
@@ -119,18 +119,22 @@ export function Timeline({ booking, expired }: { booking: Booking; expired: bool
         { key: 'paid', label: paidLabel, ok: paid },
         { key: 'done', label: 'Événement passé', ok: done },
       ]
+  const current = steps.findIndex((st) => !st.ok)
   return (
-    <ol className={`grid gap-2 ${steps.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>
+    <ol className={`grid gap-2 ${steps.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`} aria-label="Avancement de la réservation">
       {steps.map((st, i) => (
-        <li key={st.key} className="flex flex-col items-center text-center">
+        <li key={st.key} className="flex flex-col items-center text-center" aria-current={i === current ? 'step' : undefined}>
           <div className="flex w-full items-center">
             <span className={`h-0.5 flex-1 ${i === 0 ? 'opacity-0' : st.ok ? 'bg-or' : 'bg-line-2'}`} />
-            <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 ${st.ok ? 'border-or bg-or text-nuit' : 'border-line-2 bg-white text-muted'}`}>
+            <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 ${st.ok ? 'border-or bg-or text-nuit' : 'border-line-2 bg-white text-muted'}`} aria-hidden="true">
               {st.ok ? <Check className="size-4" strokeWidth={3} /> : <span className="tabular text-[13px] font-bold">{i + 1}</span>}
             </span>
             <span className={`h-0.5 flex-1 ${i === steps.length - 1 ? 'opacity-0' : steps[i + 1].ok ? 'bg-or' : 'bg-line-2'}`} />
           </div>
-          <span className={`mt-2 text-[12px] leading-tight sm:text-[13px] ${st.ok ? 'font-semibold text-ink' : 'text-muted'}`}>{st.label}</span>
+          <span className={`mt-2 text-[12px] leading-tight sm:text-[13px] ${st.ok ? 'font-semibold text-ink' : 'text-muted'}`}>
+            {st.label}
+            <span className="sr-only">{st.ok ? ' (fait)' : i === current ? ' (étape en cours)' : ' (à venir)'}</span>
+          </span>
         </li>
       ))}
     </ol>

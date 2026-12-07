@@ -134,11 +134,12 @@ function Header() {
           </a>
           <Link to={account} className="hidden min-h-10 items-center gap-2 rounded-[5px] px-3 text-[15px] font-medium text-muted hover:text-bordeaux sm:flex">
             <CircleUserRound className="size-5" strokeWidth={1.6} />
-            <span className="lg:max-2xl:sr-only">{accountLabel}</span>
+            <span className="hidden 2xl:inline">{accountLabel}</span>
+            <span className="2xl:hidden">{user ? (user.is_admin ? 'Admin' : 'Mon compte') : 'Connexion'}</span>
           </Link>
-          <Link to="/devis" className={`btn btn-sm relative min-h-10 px-3.5 ${count > 0 ? 'btn-primary' : 'btn-outline'}`} aria-label={`Ma réservation, ${plural(count, 'article', 'articles')}`}>
+          <Link to="/devis" className={`btn btn-sm relative min-h-10 px-3.5 ${count > 0 ? 'btn-primary' : 'btn-outline'}`} aria-label={`Ma sélection, ${plural(count, 'article', 'articles')}`}>
             <ShoppingBag className="size-[18px]" strokeWidth={1.8} />
-            <span className="hidden sm:inline">Ma réservation</span>
+            <span className="hidden sm:inline">Ma sélection</span>
             {count > 0 && (
               <span className="tabular grid h-5 min-w-5 place-items-center rounded-full bg-or-3 px-1 text-[12px] font-bold text-nuit">{count}</span>
             )}
@@ -163,7 +164,7 @@ function Header() {
               </NavLink>
             ))}
             <div className="mt-2 flex flex-wrap gap-x-6">
-              {[{ to: '/devis', label: count > 0 ? `Ma réservation (${count})` : 'Ma réservation' }, { to: account, label: accountLabel }].map((n) => (
+              {[{ to: '/devis', label: count > 0 ? `Ma sélection (${count})` : 'Ma sélection' }, { to: account, label: accountLabel }].map((n) => (
                 <Link key={n.label} to={n.to} className="inline-flex min-h-12 items-center text-[17px] font-semibold text-creme/85 hover:text-white">
                   {n.label}
                 </Link>
@@ -198,7 +199,7 @@ function Footer() {
         <div>
           <p className="text-[13px] font-semibold text-or-2">Le site</p>
           <ul className="mt-2 text-[15px]">
-            {[...NAV, QUOTE_LINK, { to: '/questions-frequentes', label: 'Questions fréquentes' }, { to: '/devis', label: 'Ma réservation' }, { to: '/espace-client', label: 'Mon espace client' }].map((n) => (
+            {[...NAV, QUOTE_LINK, { to: '/questions-frequentes', label: 'Questions fréquentes' }, { to: '/devis', label: 'Ma sélection' }, { to: '/espace-client', label: 'Mon espace client' }].map((n) => (
               <li key={n.to}>
                 <Link to={n.to} className="inline-block py-1.5 hover:text-white">
                   {n.label}
@@ -284,11 +285,11 @@ function QuoteBar() {
     <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-nuit-3 bg-nuit pt-3 text-creme md:pb-3">
       <div className="wrap flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] text-creme/70">{plural(count, 'article', 'articles')} dans votre réservation</p>
+          <p className="text-[13px] text-creme/70">{plural(count, 'article', 'articles')} dans votre sélection</p>
           <p className="tabular font-semibold">{quote.total === null ? 'Prix sur devis' : `${eur(quote.total)} estimés`}</p>
         </div>
         <Link to="/devis" className="btn btn-gold btn-sm min-h-10">
-          Voir ma réservation
+          Voir ma sélection
         </Link>
       </div>
     </div>
@@ -343,13 +344,31 @@ export function RequireUser({ children }: { children: ReactNode }) {
 
 export function AccountLayout() {
   const { user } = useAuth()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const toast = useToast()
+  // Les pages Réservations et Profil prennent leur titre ici ; le détail d'une réservation a le sien.
+  const title = pathname.startsWith('/espace-client/profil') ? 'Mon profil' : 'Mes réservations'
+  const onDetail = pathname.startsWith('/espace-client/reservations/')
+  const firstName = user?.full_name.split(' ')[0] || ''
+  const signOut = async () => {
+    await api.signOut()
+    // Après la déconnexion, l'espace client renvoie vers la connexion : on repart plutôt de l'accueil
+    setTimeout(() => navigate('/', { replace: true }), 0)
+    toast('Vous êtes déconnecté')
+  }
   return (
     <RequireUser>
-      <div className="bg-nuit text-creme">
-        <div className="wrap flex flex-wrap items-end justify-between gap-4 pt-8 pb-6">
+      <div className="bg-nuit text-creme print:hidden">
+        <div className="wrap flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pt-6 pb-4 md:pt-8 md:pb-6">
           <div>
-            <p className="kicker text-or-2">Mon espace client</p>
-            <p className="display mt-2 text-[36px] md:text-[48px]">Bonjour {user?.full_name.split(' ')[0] || ''}</p>
+            {!onDetail && <h1 className="display mb-1 text-[30px] md:text-[44px]">{title}</h1>}
+            <p className="text-[15px] text-creme/75">
+              {firstName ? `Connecté en tant que ${firstName}` : 'Mon espace client'} ·{' '}
+              <button type="button" className="underline decoration-creme/40 underline-offset-[3px] hover:text-white" onClick={signOut}>
+                Se déconnecter
+              </button>
+            </p>
           </div>
           <nav className="flex gap-1" aria-label="Espace client">
             {[

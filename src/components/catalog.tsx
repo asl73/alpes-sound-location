@@ -68,7 +68,7 @@ export function AddControl({
   disabledLabel?: string
   /** Bouton en contour : pour une longue liste où le bouton principal est ailleurs. */
   quiet?: boolean
-  /** Message après l'ajout (par défaut : « … ajouté à votre réservation »). */
+  /** Message après l'ajout (par défaut : « … ajouté à votre sélection »). */
   addedText?: string
 }) {
   const { qtyOf, setQty, add } = useQuote()
@@ -81,10 +81,10 @@ export function AddControl({
     <button
       type="button"
       className={`btn btn-sm ${quiet ? 'btn-outline' : 'btn-primary'}`}
-      aria-label={`Ajouter ${name} à ma réservation`}
+      aria-label={`Ajouter ${name} à ma sélection`}
       onClick={() => {
         add(kind, id)
-        toast(addedText ?? `${name} ajouté à votre réservation`)
+        toast(addedText ?? `${name} ajouté à votre sélection`)
       }}
     >
       <Plus className="size-4" /> Ajouter

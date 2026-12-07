@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { Outlet, RouterProvider, ScrollRestoration, createBrowserRouter, createMemoryRouter, type RouteObject } from 'react-router'
 import { AccountLayout, AdminLayout, DemoBar, PublicLayout } from './components/layout'
 import { Emblem, Loading, Notice } from './components/ui'
-import { DemoPaymentPage, MyBookingPage, MyBookingsPage, ProfilePage } from './pages/account/Account'
+import { BookingDocumentPage, DemoPaymentPage, MyBookingPage, MyBookingsPage, ProfilePage } from './pages/account/Account'
 import { ForgotPage, LoginPage, RegisterPage, ResetPage } from './pages/auth/Auth'
 import { CatalogPage, PackPage, PacksPage, ProductPage } from './pages/public/Catalog'
 import EventPageView from './pages/public/Events'
@@ -131,6 +131,7 @@ const routes: RouteObject[] = [
             children: [
               { index: true, element: <MyBookingsPage /> },
               { path: 'reservations/:id', element: <MyBookingPage /> },
+              { path: 'reservations/:id/document', element: <BookingDocumentPage /> },
               { path: 'profil', element: <ProfilePage /> },
             ],
           },

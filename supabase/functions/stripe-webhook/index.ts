@@ -65,7 +65,9 @@ Deno.serve(async (req) => {
   const amount = Number(session.amount_total ?? 0) / 100
   const ref = String(session.payment_intent ?? session.id)
 
-  const { data, error } = await admin.rpc('confirm_payment', { p_booking: bookingId, p_amount: amount, p_ref: ref })
+  // Le solde d'une réservation déjà confirmée, ou l'acompte (ou la totalité) qui la confirme
+  const isBalance = session.metadata?.paiement === 'solde'
+  const { data, error } = await admin.rpc(isBalance ? 'confirm_balance' : 'confirm_payment', { p_booking: bookingId, p_amount: amount, p_ref: ref })
   if (error) {
     console.error('confirm_payment', error)
     return new Response('erreur', { status: 500 }) // Stripe réessaiera
@@ -77,6 +79,9 @@ Deno.serve(async (req) => {
     if (outcome === 'confirmee') {
       const [settings, b] = await Promise.all([loadSettings(), loadBooking(bookingId)])
       if (b) await Promise.all([send(mails.paidClient(b, settings)), send(mails.paidAdmin(b, settings, adminEmail(settings)))])
+    } else if (outcome === 'solde_regle') {
+      const [settings, b] = await Promise.all([loadSettings(), loadBooking(bookingId)])
+      if (b) await Promise.all([send(mails.balanceClient(b, settings, amount)), send(mails.balanceAdmin(b, settings, adminEmail(settings), amount))])
     } else if (outcome.startsWith('rembourser_')) {
       const reason = outcome.slice('rembourser_'.length)
       const refunded = await refund(ref, bookingId)

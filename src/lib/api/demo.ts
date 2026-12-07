@@ -1,7 +1,7 @@
 // Mode démonstration : tout est simulé dans le navigateur (aucun serveur, aucun paiement réel).
 import seed from '../../data/seed.json'
 import { addDays, isoWeekday, round2, todayParis, uid } from '../format'
-import { HOLD_MINUTES, buildQuote, cautionFor, computeAvailability, depositFor, isDirect, isExpired, itemsTotal, needsFor, validateDates } from '../rules'
+import { HOLD_MINUTES, buildQuote, cautionFor, computeAvailability, depositFor, isDirect, isExpired, isPaidInFull, itemsTotal, needsFor, validateDates } from '../rules'
 import type {
   Block,
   Booking,
@@ -509,6 +509,16 @@ export const demoApi: Api = {
     return { url: `/paiement-demo/${id}${full ? '?totalite=1' : ''}` }
   },
 
+  async payBalance(id) {
+    await wait()
+    const db = load()
+    const u = requireUser(db)
+    const b = db.bookings.find((x) => x.id === id && x.user_id === u.id)
+    if (!b || b.status !== 'confirmee') throw new Error('Le solde ne peut pas être réglé pour cette réservation.')
+    if (b.balance_paid_at || isPaidInFull(b)) throw new Error('Le solde de cette réservation est déjà réglé.')
+    return { url: `/paiement-demo/${id}?solde=1` }
+  },
+
   admin: {
     async bookings() {
       await wait(150)
@@ -786,6 +796,17 @@ export const demoApi: Api = {
       b.deposit_paid_at = now()
       b.deposit_paid_amount = amount
       if (full) b.balance_paid_at = now() // totalité payée : plus rien à encaisser le jour J
+      b.payments = [...(b.payments ?? []), { id: uid(), amount, provider: 'stripe', status: 'paid', created_at: now() }]
+      b.updated_at = now()
+      save(db)
+    },
+    async completeBalance(id) {
+      await wait(600)
+      const db = load()
+      const b = db.bookings.find((x) => x.id === id)
+      if (!b || b.status !== 'confirmee' || b.balance_paid_at) throw new Error('Cette réservation n’attend pas de solde.')
+      const amount = Math.max((b.total ?? 0) - (b.deposit_paid_amount ?? 0), 0)
+      b.balance_paid_at = now()
       b.payments = [...(b.payments ?? []), { id: uid(), amount, provider: 'stripe', status: 'paid', created_at: now() }]
       b.updated_at = now()
       save(db)
