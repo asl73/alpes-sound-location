@@ -280,5 +280,6 @@ export function localBusinessJsonLd(s: Settings, site = DEFAULT_SITE_URL) {
       addressCountry: 'FR',
     },
     areaServed: areas,
+    sameAs: ['https://www.linkedin.com/company/alpes-sound-location'],
   }
 }
