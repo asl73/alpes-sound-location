@@ -11,23 +11,23 @@ import { media, mediaSrcSet } from '../lib/media'
 type LogoTone = 'light' | 'dark'
 
 const LOGO_COLORS: Record<LogoTone, { main: string; wave: string; sub1: string; sub2: string }> = {
-  light: { main: '#7A2540', wave: '#B98A34', sub1: '#2A0E1A', sub2: '#B98A34' },
-  dark: { main: '#F5EAE0', wave: '#C99A45', sub1: '#E8D9CC', sub2: '#C99A45' },
+  light: { main: '#7A2540', wave: '#B98A34', sub1: '#7A2540', sub2: '#B98A34' },
+  dark: { main: '#F5EAE0', wave: '#C99A45', sub1: '#F5EAE0', sub2: '#C99A45' },
 }
 
 export function Emblem({ tone = 'dark', className = '' }: { tone?: LogoTone; className?: string }) {
   const c = LOGO_COLORS[tone]
   return (
     <svg viewBox={EMBLEM.viewBox} className={className} aria-hidden="true">
-      <circle cx={EMBLEM.circle.cx} cy={EMBLEM.circle.cy} r={EMBLEM.circle.r} fill="none" stroke={c.main} strokeWidth={EMBLEM.circle.w + 2} />
-      <path d={EMBLEM.mountain} fill="none" stroke={c.main} strokeWidth={EMBLEM.mountainW + 1.5} strokeLinejoin="round" />
-      <path d={EMBLEM.wave} fill="none" stroke={c.wave} strokeWidth={EMBLEM.waveW + 1.5} strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={EMBLEM.circle.cx} cy={EMBLEM.circle.cy} r={EMBLEM.circle.r} fill="none" stroke={c.main} strokeWidth={EMBLEM.circle.w} />
+      <path d={EMBLEM.mountain} fill="none" stroke={c.main} strokeWidth={EMBLEM.mountainW} strokeLinejoin="round" />
+      <path d={EMBLEM.wave} fill="none" stroke={c.wave} strokeWidth={EMBLEM.waveW} strokeLinecap="round" strokeLinejoin="round" />
       <path d={EMBLEM.text} fill={c.main} />
     </svg>
   )
 }
 
-export function Lockup({ tone = 'light', className = '', title = 'Alpes and Sound Location' }: { tone?: LogoTone; className?: string; title?: string }) {
+export function Lockup({ tone = 'light', className = '', title = 'Alpes & Sound Location' }: { tone?: LogoTone; className?: string; title?: string }) {
   const c = LOGO_COLORS[tone]
   return (
     <svg viewBox={LOCKUP.viewBox} className={className} role="img" aria-label={title}>
