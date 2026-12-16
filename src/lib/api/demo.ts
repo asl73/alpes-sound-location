@@ -11,7 +11,7 @@ import type {
   ContactMessage,
   Profile,
 } from '../types'
-import { compressImage, type Api } from './types'
+import { compressImage, type AdminDocument, type Api } from './types'
 import { TERMS_VERSION } from '../legal'
 
 interface DemoUser extends Profile {
@@ -255,6 +255,16 @@ function load(): DemoDB {
     /* stockage indisponible : on reste en mémoire */
   }
   return (memory = freshDB())
+}
+
+// Devis et contrats de la démo, à part de la base de démo (rangés comme en ligne : un par id)
+type DemoDocs = { docs: Record<string, AdminDocument>; signature: string | null }
+function demoDocs(): DemoDocs {
+  try { const raw = localStorage.getItem('asl_demo_documents'); if (raw) return JSON.parse(raw) as DemoDocs } catch { /* ignore */ }
+  return { docs: {}, signature: null }
+}
+function saveDemoDocs(d: DemoDocs) {
+  try { localStorage.setItem('asl_demo_documents', JSON.stringify(d)) } catch { /* ignore */ }
 }
 
 function save(db: DemoDB) {
@@ -779,6 +789,24 @@ export const demoApi: Api = {
       requireAdmin(db)
       for (const b of db.bookings) for (const p of b.payments ?? []) if (p.id === paymentId) p.status = 'rembourse'
       save(db)
+    },
+
+    async documents() {
+      requireAdmin(load())
+      const d = demoDocs()
+      return { docs: Object.values(d.docs), signature: d.signature }
+    },
+    async saveDocument(doc) {
+      requireAdmin(load())
+      const d = demoDocs(); d.docs[String(doc.id)] = clone(doc); saveDemoDocs(d)
+    },
+    async deleteDocument(id) {
+      requireAdmin(load())
+      const d = demoDocs(); delete d.docs[id]; saveDemoDocs(d)
+    },
+    async saveSignature(img) {
+      requireAdmin(load())
+      const d = demoDocs(); d.signature = img; saveDemoDocs(d)
     },
   },
 

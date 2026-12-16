@@ -1,10 +1,13 @@
 // Page admin « Devis & Contrats » — génère des devis/contrats PDF à partir du
 // catalogue du site (products + packs), avec signatures, historique local,
 // infos de paiement de l'acompte. Accessible seulement à l'administrateur
-// (sous AdminLayout). L'historique est stocké en localStorage sur l'appareil.
+// (sous AdminLayout). Les documents et la signature du loueur sont enregistrés en base
+// (table admin_documents) pour être retrouvés sur tous les appareils ; le navigateur en garde une copie.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AdminTitle } from '../../components/layout'
 import { useCatalog } from '../../lib/store'
+import { api } from '../../lib/api'
+import type { AdminDocument } from '../../lib/api/types'
 import { LOGO_LOCKUP } from '../../lib/devis-logo'
 
 // ---------------------------------------------------------------- Constantes
@@ -53,61 +56,70 @@ function formatPeriode(d?: string, f?: string) {
 }
 const num = (v: unknown) => { const n = parseFloat(String(v)); return isNaN(n) ? 0 : n }
 
+const versBase = (d: Doc): AdminDocument => d as unknown as AdminDocument
+
 const store = {
   get<T>(k: string, def: T): T { try { const v = localStorage.getItem('asl_devis_' + k); return v ? (JSON.parse(v) as T) : def } catch { return def } },
   set(k: string, v: unknown) { try { localStorage.setItem('asl_devis_' + k, JSON.stringify(v)) } catch { /* ignore */ } },
 }
 
 // ---------------------------------------------------------------- Moteur PDF (JPEG plein page -> PDF, sans librairie)
-function jpegVersPDF(jpegBytes: Uint8Array, wPx: number, hPx: number): Uint8Array {
+function jpegVersPDF(pages: { jpeg: Uint8Array; w: number; h: number }[]): Uint8Array {
   const PW = 595.28, PH = 841.89
-  const ratio = wPx / hPx
-  const dw = PW, dh = PW / ratio
-  const oy = PH - dh, ox = 0
   const enc = (s: string) => { const a: number[] = []; for (let i = 0; i < s.length; i++) a.push(s.charCodeAt(i) & 0xff); return a }
   const out: number[] = []; const push = (a: number[]) => { for (const b of a) out.push(b) }
   const offsets: Record<number, number> = {}
-  const content = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${ox.toFixed(2)} ${oy.toFixed(2)} cm /Im0 Do Q`
   push(enc('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n'))
   const wO = (n: number, head: string, stream?: number[]) => {
     offsets[n] = out.length; push(enc(`${n} 0 obj\n`)); push(enc(head))
     if (stream) { push(enc('\nstream\n')); push(stream); push(enc('\nendstream')) }
     push(enc('\nendobj\n'))
   }
+  // Objets : 1 catalogue, 2 arbre des pages, puis 3 objets par page (page, contenu, image)
+  const n = pages.length, nb = 2 + n * 3
   wO(1, '<< /Type /Catalog /Pages 2 0 R >>')
-  wO(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>')
-  wO(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`)
-  wO(4, `<< /Length ${content.length} >>`, enc(content))
-  wO(5, `<< /Type /XObject /Subtype /Image /Width ${wPx} /Height ${hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>`, Array.from(jpegBytes))
+  wO(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${n} >>`)
+  pages.forEach((pg, i) => {
+    const o = 3 + i * 3
+    const dh = PW * pg.h / pg.w
+    const content = `q ${PW.toFixed(2)} 0 0 ${dh.toFixed(2)} 0 ${(PH - dh).toFixed(2)} cm /Im0 Do Q`
+    wO(o, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${o + 2} 0 R >> >> /Contents ${o + 1} 0 R >>`)
+    wO(o + 1, `<< /Length ${content.length} >>`, enc(content))
+    wO(o + 2, `<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpeg.length} >>`, Array.from(pg.jpeg))
+  })
   const xref = out.length
-  push(enc('xref\n0 6\n0000000000 65535 f \n'))
-  for (let i = 1; i <= 5; i++) push(enc(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`))
-  push(enc(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`))
+  push(enc(`xref\n0 ${nb + 1}\n0000000000 65535 f \n`))
+  for (let i = 1; i <= nb; i++) push(enc(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`))
+  push(enc(`trailer\n<< /Size ${nb + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`))
   return new Uint8Array(out)
 }
 const chargerImage = (src: string | null): Promise<HTMLImageElement | null> =>
   new Promise((res) => { if (!src) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src })
 
 // ---------------------------------------------------------------- Dessin du document sur canvas
-async function dessinerContrat(c: Doc, sigLoueur: string | null): Promise<HTMLCanvasElement> {
+async function dessinerContrat(c: Doc, sigLoueur: string | null): Promise<{ canvas: HTMLCanvasElement; coupures: number[] }> {
   const estDevis = c.type === 'devis'
   const dateValidite = estDevis && c.dateISO ? new Date(new Date(c.dateISO).getTime() + (c.validite || 30) * 86400000).toLocaleDateString('fr-FR') : null
   const SC = 2, W = 794, M = 56, cw = W - M * 2
   const cv = document.createElement('canvas'); const ctx = cv.getContext('2d')!
-  const H = 1123; cv.width = W * SC; cv.height = H * SC; ctx.scale(SC, SC)
+  // Canevas assez haut pour plusieurs pages A4 (1123 px chacune) ; découpé ensuite aux points de coupure
+  const H = 1123 * 4; cv.width = W * SC; cv.height = H * SC; ctx.scale(SC, SC)
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'top'
   let y = M
+  const coupures: number[] = []; const coupe = () => coupures.push(y)
   const BORD = '#7A2540'
   const line = (txt: string, o: { size?: number; bold?: boolean; color?: string; gap?: number; x?: number } = {}) => {
     const { size = 13, bold = false, color = '#2a2a2a', gap = 6, x = M } = o
-    ctx.fillStyle = color; ctx.font = `${bold ? 'bold ' : ''}${size}px Helvetica, Arial, sans-serif`; ctx.fillText(txt, x, y); y += size + gap
+    ctx.fillStyle = color; ctx.font = `${bold ? 'bold ' : ''}${size}px Helvetica, Arial, sans-serif`; ctx.fillText(txt, x, y); y += size + gap; coupe()
   }
   const wrap = (txt: string, o: { size?: number; color?: string; x?: number; maxw?: number } = {}) => {
     const { size = 11, color = '#333', x = M, maxw = cw } = o
     ctx.fillStyle = color; ctx.font = `${size}px Helvetica, Arial, sans-serif`
-    const words = String(txt).split(' '); let cur = ''
-    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxw && cur) { ctx.fillText(cur, x, y); y += size + 3; cur = w } else cur = t }
-    if (cur) { ctx.fillText(cur, x, y); y += size + 3 }
+    for (const para of String(txt).split('\n')) {
+      const words = para.split(' '); let cur = ''
+      for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxw && cur) { ctx.fillText(cur, x, y); y += size + 3; coupe(); cur = w } else cur = t }
+      if (cur) { ctx.fillText(cur, x, y); y += size + 3; coupe() }
+    }
   }
   const rule = (color = '#B98A34', h = 2) => { ctx.fillStyle = color; ctx.fillRect(M, y, cw, h); y += h + 8 }
 
@@ -145,7 +157,7 @@ async function dessinerContrat(c: Doc, sigLoueur: string | null): Promise<HTMLCa
   const ligne = (nom: string, qte: number | string, pu: string, mt: string, desc?: string) => {
     ctx.fillStyle = '#2a2a2a'; ctx.font = '12px Helvetica, Arial'
     ctx.fillText(nom, M, y); ctx.fillText(String(qte), colQ, y); ctx.fillText(pu, colPU, y); ctx.fillText(mt, colMt, y); y += 16
-    if (desc) wrap(desc, { size: 9.5, color: '#777', maxw: cw - 240 }); y += 4
+    if (desc) wrap(desc, { size: 9.5, color: '#777', maxw: cw - 240 }); y += 4; coupe()
   }
   c.lignes.forEach((l) => ligne(l.nom, l.qte, `${fmt(l.pu)} €`, `${fmt(l.montant)} €`, l.desc))
   if (c.install > 0) ligne('Livraison / installation', 1, `${fmt(c.install)} €`, `${fmt(c.install)} €`)
@@ -192,19 +204,43 @@ async function dessinerContrat(c: Doc, sigLoueur: string | null): Promise<HTMLCa
   drawBox(M + boxW + 30, 'Le client', estDevis ? 'Bon pour accord' : 'Précédé de « Lu et approuvé »', imgC)
   y += boxH + 16
 
-  const usedH = Math.min(H, y + 8)
-  const fin = document.createElement('canvas'); fin.width = W * SC; fin.height = usedH * SC
-  const fc = fin.getContext('2d')!; fc.fillStyle = '#fff'; fc.fillRect(0, 0, fin.width, fin.height)
-  fc.drawImage(cv, 0, 0, W * SC, usedH * SC, 0, 0, W * SC, usedH * SC)
-  return fin
+  coupe()
+  return { canvas: cv, coupures: coupures.filter((v) => v <= H) }
+}
+
+// Découpe le canevas en pages A4, en coupant toujours entre deux lignes
+function decouperPages(cv: HTMLCanvasElement, coupures: number[]): HTMLCanvasElement[] {
+  const SC = 2, W = 794, PAGE = 1123, MARGE = 40
+  const fin = coupures.length ? coupures[coupures.length - 1] + 8 : PAGE
+  const pages: HTMLCanvasElement[] = []
+  let debut = 0
+  while (debut < fin - 1) {
+    const haut = debut === 0 ? PAGE : PAGE - MARGE
+    let cut = fin
+    if (fin - debut > haut) {
+      const ok = coupures.filter((v) => v > debut + 50 && v <= debut + haut)
+      cut = ok.length ? ok[ok.length - 1] : debut + haut
+    }
+    const p = document.createElement('canvas'); p.width = W * SC; p.height = PAGE * SC
+    const pc = p.getContext('2d')!; pc.fillStyle = '#fff'; pc.fillRect(0, 0, p.width, p.height)
+    const dy = debut === 0 ? 0 : MARGE
+    const h = Math.min(cut, fin) - debut
+    pc.drawImage(cv, 0, debut * SC, W * SC, h * SC, 0, dy * SC, W * SC, h * SC)
+    // Page unique : on garde la hauteur utile, comme avant
+    if (debut === 0 && cut >= fin) { const q = document.createElement('canvas'); q.width = W * SC; q.height = h * SC; q.getContext('2d')!.drawImage(p, 0, 0); pages.push(q) } else pages.push(p)
+    debut = cut
+  }
+  return pages
 }
 
 async function genererPDFBlob(c: Doc, sigLoueur: string | null) {
-  const canvas = await dessinerContrat(c, sigLoueur)
-  const dataURL = canvas.toDataURL('image/jpeg', 0.9)
-  const bin = atob(dataURL.split(',')[1])
-  const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  const pdf = jpegVersPDF(bytes, canvas.width, canvas.height)
+  const { canvas, coupures } = await dessinerContrat(c, sigLoueur)
+  const pages = decouperPages(canvas, coupures).map((pg) => {
+    const bin = atob(pg.toDataURL('image/jpeg', 0.9).split(',')[1])
+    const jpeg = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i)
+    return { jpeg, w: pg.width, h: pg.height }
+  })
+  const pdf = jpegVersPDF(pages)
   return new Blob([pdf.buffer as ArrayBuffer], { type: 'application/pdf' })
 }
 function nomFichier(c: Doc) {
@@ -267,12 +303,16 @@ export function DevisPage() {
   // Catalogue combiné : matériel à l'unité (hors pack_uniquement) + packs, depuis le site
   const items: CatItem[] = useMemo(() => {
     const out: CatItem[] = []
+    const noms = new Map(catalog.products.map((p) => [p.id, p.name]))
     catalog.products
       .filter((p) => p.visible && p.rental_mode !== 'pack_uniquement')
       .forEach((p) => out.push({ nom: p.name, desc: p.summary || p.description || '', p24: num(p.price_24h), pwe: num(p.price_weekend), caution: num(p.caution) }))
     catalog.packs
       .filter((p) => p.visible)
-      .forEach((p) => out.push({ nom: 'Pack ' + p.name.replace(/^pack\s+/i, ''), desc: p.tagline || p.description || '', p24: num(p.price_24h), pwe: num(p.price_weekend), caution: num(p.caution) }))
+      .forEach((p) => out.push({ nom: 'Pack ' + p.name.replace(/^pack\s+/i, ''), desc: [
+        p.description || p.tagline || '',
+        p.items.length ? 'Contenu : ' + p.items.filter((it) => noms.has(it.product_id)).map((it) => `${it.quantity} × ${noms.get(it.product_id)}`).join(', ') : '',
+      ].filter(Boolean).join('\n'), p24: num(p.price_24h), pwe: num(p.price_weekend), caution: num(p.caution) }))
     return out
   }, [catalog])
 
@@ -284,8 +324,55 @@ export function DevisPage() {
   const [histQ, setHistQ] = useState(''); const [histFiltre, setHistFiltre] = useState<'tous' | 'devis' | 'contrat'>('tous')
   const [msg, setMsg] = useState('')
 
+  const [erreur, setErreur] = useState('')
+  const [synchro, setSynchro] = useState<'chargement' | 'ok' | 'erreur'>('chargement')
+
   useEffect(() => { store.set('sigLoueur', sigLoueur) }, [sigLoueur])
   useEffect(() => { store.set('contrats', contrats) }, [contrats])
+
+  // Chargement depuis la base. La première fois sur un appareil, on y envoie aussi les documents
+  // qui n'existaient que dans ce navigateur ; ensuite, la base fait foi (une suppression faite
+  // sur le téléphone ne revient pas depuis l'ordinateur).
+  useEffect(() => {
+    let annule = false
+    ;(async () => {
+      try {
+        const enLigne = await api.admin.documents()
+        const docs = enLigne.docs as unknown as Doc[]
+        let liste = docs
+        let sig = enLigne.signature
+        if (!store.get<boolean>('synchro_faite', false)) {
+          const connus = new Set(docs.map((d) => String(d.id)))
+          const locaux = store.get<Doc[]>('contrats', []).filter((d) => !connus.has(String(d.id)))
+          for (const d of locaux) await api.admin.saveDocument(versBase(d))
+          liste = [...docs, ...locaux]
+          const sigLocale = store.get<string | null>('sigLoueur', null)
+          if (!sig && sigLocale) { await api.admin.saveSignature(sigLocale); sig = sigLocale }
+          store.set('synchro_faite', true)
+        }
+        if (annule) return
+        liste.sort((a, b) => (b.dateISO || '').localeCompare(a.dateISO || '') || Number(b.id) - Number(a.id))
+        setContrats(liste); setSigLoueur(sig); setSynchro('ok')
+      } catch (e) {
+        if (annule) return
+        setSynchro('erreur'); setErreur(`${(e as Error).message} Les documents affichés sont ceux gardés sur cet appareil.`)
+      }
+    })()
+    return () => { annule = true }
+  }, [])
+
+  const enregistrer = (d: Doc) => {
+    setContrats((cs) => (cs.some((x) => x.id === d.id) ? cs.map((x) => (x.id === d.id ? d : x)) : [d, ...cs]))
+    api.admin.saveDocument(versBase(d)).catch((e: Error) => setErreur(`${e.message} Il reste gardé sur cet appareil.`))
+  }
+  const supprimer = (id: number) => {
+    setContrats((cs) => cs.filter((c) => c.id !== id))
+    api.admin.deleteDocument(String(id)).catch((e: Error) => setErreur(e.message))
+  }
+  const changerSignature = (img: string | null) => {
+    setSigLoueur(img)
+    api.admin.saveSignature(img).catch((e: Error) => setErreur(e.message))
+  }
 
   const idFor = (it: CatItem) => it.nom
   const ordered = useMemo(() => {
@@ -331,7 +418,7 @@ export function DevisPage() {
       client: { ...f.client }, evt: { ...f.evt }, lignes, install, remise, total,
       caution: num(f.opt.caution), acomptePct: num(f.opt.acompte), sigClient: null,
     }
-    setContrats((cs) => [c, ...cs]); setApercu(c); setF(brouillonVide())
+    enregistrer(c); setApercu(c); setF(brouillonVide())
   }
   const reprendre = (src: Doc) => {
     const sel: Record<string, { checked: boolean; qte: number; prix: string }> = {}; const ordre: string[] = []
@@ -427,7 +514,7 @@ export function DevisPage() {
 
   // ---- Rendu ----
   if (apercu) return <Apercu c={apercu} sigLoueur={sigLoueur} onBack={() => setApercu(null)}
-    onSign={(img) => { const u = { ...apercu, sigClient: img }; setApercu(u); setContrats((cs) => cs.map((x) => (x.id === u.id ? u : x))) }}
+    onSign={(img) => { const u = { ...apercu, sigClient: img }; setApercu(u); enregistrer(u) }}
     onPDF={() => telechargerPDF(apercu)} onEmail={() => preparerEmail(apercu)} onAgenda={() => ajouterAgenda(apercu)} />
 
   const devis = f.type === 'devis'
@@ -440,6 +527,7 @@ export function DevisPage() {
         ))}
       </div>
 
+      {erreur && <div className="mb-4 rounded-[10px] border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{erreur} <button className="float-right font-bold" onClick={() => setErreur('')}>✕</button></div>}
       {msg && <div className="mb-4 rounded-[10px] border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-800">{msg} <button className="float-right font-bold" onClick={() => setMsg('')}>✕</button></div>}
 
       {tab === 'form' && (
@@ -544,14 +632,14 @@ export function DevisPage() {
 
       {tab === 'histo' && (
         <Historique contrats={contrats} q={histQ} setQ={setHistQ} filtre={histFiltre} setFiltre={setHistFiltre}
-          onOpen={(c) => setApercu(c)} onReprendre={reprendre} onDelete={(id) => setContrats((cs) => cs.filter((c) => c.id !== id))} />
+          onOpen={(c) => setApercu(c)} onReprendre={reprendre} onDelete={supprimer} synchro={synchro} />
       )}
 
       {tab === 'sig' && (
         <section className="card p-4">
           <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-ink-3">Ma signature</h3>
           <p className="mb-3 text-xs text-ink-3">Dessine ta signature une fois. Elle est ajoutée sur chaque document.</p>
-          <SignaturePad value={sigLoueur} onChange={setSigLoueur} />
+          <SignaturePad value={sigLoueur} onChange={changerSignature} />
         </section>
       )}
     </div>
@@ -562,9 +650,10 @@ function Inp({ label, v, on, type = 'text' }: { label: string; v: string; on: (v
   return <div className="mb-3"><label className="mb-1 block text-xs font-semibold">{label}</label><input type={type} className="input" value={v} onChange={(e) => on(e.target.value)} /></div>
 }
 
-function Historique({ contrats, q, setQ, filtre, setFiltre, onOpen, onReprendre, onDelete }: {
+function Historique({ contrats, q, setQ, filtre, setFiltre, onOpen, onReprendre, onDelete, synchro }: {
   contrats: Doc[]; q: string; setQ: (v: string) => void; filtre: 'tous' | 'devis' | 'contrat'; setFiltre: (v: 'tous' | 'devis' | 'contrat') => void
   onOpen: (c: Doc) => void; onReprendre: (c: Doc) => void; onDelete: (id: number) => void
+  synchro: 'chargement' | 'ok' | 'erreur'
 }) {
   const [confirm, setConfirm] = useState<number | null>(null)
   const typeDe = (c: Doc) => c.type || 'contrat'
@@ -583,6 +672,7 @@ function Historique({ contrats, q, setQ, filtre, setFiltre, onOpen, onReprendre,
           <button key={k} type="button" className={`btn btn-sm ${filtre === k ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setFiltre(k)}>{l}</button>
         ))}
       </div>
+      <p className="mb-2 text-xs text-ink-3">{synchro === 'chargement' ? 'Chargement des documents enregistrés en ligne…' : synchro === 'ok' ? 'Enregistrés en ligne : visibles depuis l’ordinateur et le téléphone.' : 'Hors ligne : seuls les documents de cet appareil sont affichés.'}</p>
       <input className="input mb-4" placeholder="🔍  Rechercher un client, une date, un n°…" value={q} onChange={(e) => setQ(e.target.value)} />
       {!contrats.length ? <p className="py-4 text-center text-sm text-ink-3">Rien pour l'instant.</p> :
         !list.length ? <p className="py-4 text-center text-sm text-ink-3">Aucun résultat.</p> :
@@ -648,7 +738,7 @@ function Apercu({ c, sigLoueur, onBack, onSign, onPDF, onEmail, onAgenda }: {
         <table className="my-3 w-full border-collapse text-xs">
           <thead><tr>{['Matériel', 'Qté', 'P.U.', 'Montant'].map((h, i) => <th key={h} className={`bg-bordeaux px-2.5 py-2 text-[10px] uppercase text-white ${i ? 'text-right' : 'text-left'}`}>{h}</th>)}</tr></thead>
           <tbody>
-            {c.lignes.map((l, i) => <tr key={i}><td className="border-b border-line px-2.5 py-2">{l.nom}{l.desc && <small className="block text-[10px] text-ink-3">{l.desc}</small>}</td><td className="border-b border-line px-2.5 py-2 text-center">{l.qte}</td><td className="border-b border-line px-2.5 py-2 text-right">{fmt(l.pu)} €</td><td className="border-b border-line px-2.5 py-2 text-right">{fmt(l.montant)} €</td></tr>)}
+            {c.lignes.map((l, i) => <tr key={i}><td className="border-b border-line px-2.5 py-2">{l.nom}{l.desc && <small className="block whitespace-pre-line text-[10px] text-ink-3">{l.desc}</small>}</td><td className="border-b border-line px-2.5 py-2 text-center">{l.qte}</td><td className="border-b border-line px-2.5 py-2 text-right">{fmt(l.pu)} €</td><td className="border-b border-line px-2.5 py-2 text-right">{fmt(l.montant)} €</td></tr>)}
             {c.install > 0 && <tr><td className="border-b border-line px-2.5 py-2">Livraison / installation</td><td className="border-b border-line px-2.5 py-2 text-center">1</td><td className="border-b border-line px-2.5 py-2 text-right">{fmt(c.install)} €</td><td className="border-b border-line px-2.5 py-2 text-right">{fmt(c.install)} €</td></tr>}
             {c.remise > 0 && <tr><td className="border-b border-line px-2.5 py-2">Remise commerciale</td><td className="border-b border-line px-2.5 py-2" /><td className="border-b border-line px-2.5 py-2" /><td className="border-b border-line px-2.5 py-2 text-right">− {fmt(c.remise)} €</td></tr>}
           </tbody>

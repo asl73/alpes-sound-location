@@ -31,6 +31,9 @@ export interface SignUpInput {
   phone: string
 }
 
+/** Document de la page « Devis & Contrats » : le contenu complet reste propre à cette page. */
+export interface AdminDocument { id: string | number; type?: 'devis' | 'contrat'; [k: string]: unknown }
+
 export interface Api {
   mode: 'demo' | 'live'
 
@@ -86,6 +89,11 @@ export interface Api {
     deleteMessage(id: string): Promise<void>
     /** Paiement remboursé à la main depuis Stripe. */
     markRefunded(paymentId: string): Promise<void>
+    /** Devis et contrats de la page « Devis & Contrats », avec la signature du loueur. */
+    documents(): Promise<{ docs: AdminDocument[]; signature: string | null }>
+    saveDocument(doc: AdminDocument): Promise<void>
+    deleteDocument(id: string): Promise<void>
+    saveSignature(img: string | null): Promise<void>
   }
 
   /** Raccourcis disponibles uniquement dans l'aperçu de démonstration. */

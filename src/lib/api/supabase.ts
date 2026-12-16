@@ -17,7 +17,7 @@ import type {
   Settings,
   Zone,
 } from '../types'
-import { compressImage, type Api } from './types'
+import { compressImage, type AdminDocument, type Api } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL ?? ''
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || ''
@@ -392,6 +392,36 @@ export const supabaseApi: Api = {
     async markRefunded(paymentId) {
       const { error } = await sb().from('payments').update({ status: 'rembourse' }).eq('id', paymentId)
       if (error) fail(error)
+    },
+
+    async documents() {
+      const { data, error } = await sb().from('admin_documents').select('id, kind, data')
+      if (error) fail(error, 'Les devis et contrats n’ont pas pu être chargés.')
+      const rows = (data ?? []) as { id: string; kind: string; data: unknown }[]
+      const sig = rows.find((r) => r.kind === 'signature')
+      return {
+        docs: rows.filter((r) => r.kind !== 'signature').map((r) => r.data as AdminDocument),
+        signature: sig ? ((sig.data as { img?: string | null }).img ?? null) : null,
+      }
+    },
+
+    async saveDocument(doc) {
+      const { error } = await sb().from('admin_documents').upsert({
+        id: String(doc.id), kind: doc.type === 'devis' ? 'devis' : 'contrat', data: doc, updated_at: new Date().toISOString(),
+      })
+      if (error) fail(error, 'Le document n’a pas pu être enregistré en ligne.')
+    },
+
+    async deleteDocument(id) {
+      const { error } = await sb().from('admin_documents').delete().eq('id', id)
+      if (error) fail(error, 'Le document n’a pas pu être supprimé.')
+    },
+
+    async saveSignature(img) {
+      const { error } = await sb().from('admin_documents').upsert({
+        id: 'signature-loueur', kind: 'signature', data: { img }, updated_at: new Date().toISOString(),
+      })
+      if (error) fail(error, 'La signature n’a pas pu être enregistrée en ligne.')
     },
   },
 }
